@@ -40,25 +40,28 @@ describe("challenge sound board", () => {
     let clock: number;
     let allow: boolean;
 
-    class FakeAudio {
-        destination = {};
-        get state(): string {
-            return state;
-        }
-        createDynamicsCompressor = () => ({ connect: () => {} });
-        createGain = () => ({ gain: { value: 1 }, connect: () => {} });
-        createBuffer = (_channels: number, length: number) => ({ getChannelData: () => new Float32Array(length) });
-        createBufferSource = () => ({ buffer: null, connect: () => {}, start: () => started++ });
-        resume = (): Promise<void> => {
-            if (!allow) return Promise.reject(new Error("NotAllowedError"));
-            state = "running";
-            return Promise.resolve();
+    /** Just enough of an AudioContext to count what gets played. */
+    function fakeAudio() {
+        return {
+            destination: {},
+            get state() {
+                return state;
+            },
+            createDynamicsCompressor: () => ({ connect: vi.fn() }),
+            createGain: () => ({ gain: { value: 1 }, connect: vi.fn() }),
+            createBuffer: (_channels: number, length: number) => ({ getChannelData: () => new Float32Array(length) }),
+            createBufferSource: () => ({ buffer: null, connect: vi.fn(), start: () => started++ }),
+            resume(): Promise<void> {
+                if (!allow) return Promise.reject(new Error("NotAllowedError"));
+                state = "running";
+                return Promise.resolve();
+            },
+            suspend(): Promise<void> {
+                state = "suspended";
+                return Promise.resolve();
+            },
+            close: () => Promise.resolve(),
         };
-        suspend = (): Promise<void> => {
-            state = "suspended";
-            return Promise.resolve();
-        };
-        close = (): Promise<void> => Promise.resolve();
     }
 
     beforeEach(() => {
@@ -67,7 +70,7 @@ describe("challenge sound board", () => {
         clock = 1000;
         allow = true;
         const store = new Map<string, string>();
-        vi.stubGlobal("AudioContext", FakeAudio);
+        vi.stubGlobal("AudioContext", vi.fn(fakeAudio));
         vi.stubGlobal("performance", { now: () => clock });
         vi.stubGlobal("localStorage", {
             getItem: (key: string) => store.get(key) ?? null,
@@ -118,7 +121,9 @@ describe("challenge sound board", () => {
         refused.unlock();
         refused.play("win");
         await Promise.resolve();
-        vi.stubGlobal("AudioContext", undefined);
+        // Node has no AudioContext of its own, like a browser without audio.
+        vi.unstubAllGlobals();
+        expect("AudioContext" in globalThis).toBe(false);
         vi.stubGlobal("localStorage", null);
         const missing = createSoundBoard();
         expect(() => {

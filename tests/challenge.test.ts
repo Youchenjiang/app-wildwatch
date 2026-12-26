@@ -244,9 +244,11 @@ describe("challenge difficulty", () => {
         const [x, y] = crowd(open.length > 0 ? open : herd);
         if (storm && storm.warning > 0 && storm.warning <= 70 && open.length > 0) {
             game.cast("sanctuary", x, y);
-        } else if (game.blizzards && game.season > 0 && game.seasonTick > 60 && game.seasonTick < 250 && game.mana < 7) {
-            return; // Saving up for the storm.
-        } else if (game.springs && game.springs.wet.length < 2) {
+            return;
+        }
+        // Between storms, power is saved up for the next one.
+        if (game.blizzards && game.season > 0 && game.seasonTick > 60 && game.seasonTick < 250 && game.mana < 7) return;
+        if (game.springs && game.springs.wet.length < 2) {
             game.cast("rain", ...freshGround(game, x, y));
         } else if (fire) {
             game.cast("rain", fire.x, fire.y);
