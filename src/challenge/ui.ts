@@ -202,7 +202,8 @@ export function createChallengeUi(container: HTMLElement, callbacks: ChallengeUi
                         <button type="button" class="ch-choice${difficulty.id === selected ? " last" : ""}" data-difficulty="${difficulty.id}">
                             <span class="ch-choice-icon" style="background:#${swatch}"></span>
                             <span><b>${difficulty.name}・${difficulty.label}</b>
-                            <small>${record ? `最佳 ${starText(record.stars)} ${record.score} 分` : "還沒通關"}</small></span>
+                            <small>${difficulty.asks}</small>
+                            <small class="ch-record">${record ? `最佳 ${starText(record.stars)} ${record.score} 分` : "還沒通關"}</small></span>
                             <span class="ch-go">開始</span>
                         </button>`;
                 })

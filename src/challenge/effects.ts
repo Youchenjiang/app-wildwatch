@@ -9,10 +9,12 @@ import {
     Mesh,
     MeshBasicMaterial,
     Object3D,
+    PlaneGeometry,
     RingGeometry,
     Scene,
 } from "three";
-import type { Challenge, Cue } from "../sim/challenge";
+import { CHALLENGE_SIZE, type Challenge, type Cue } from "../sim/challenge";
+import { STORM_DEPTH, STORM_WARNING, type Ground } from "../sim/challenge-scenes";
 import type { SpeciesKind } from "../sim/types";
 
 /**
@@ -31,6 +33,10 @@ const COLORS: Record<Cue["kind"], number> = {
     fireStart: 0xff6a2b,
     fireOut: 0xd6e6ee,
     arrival: 0xff5a5a,
+    stormSoon: 0xcfe9ff,
+    storm: 0xcfe9ff,
+    stormOver: 0xcfe9ff,
+    springDry: 0xb8793e,
 };
 
 export interface DrawnAnimal {
@@ -70,6 +76,11 @@ const STREAK = new CylinderGeometry(0.09, 0.09, 4, 4);
 const BOLT = new CylinderGeometry(0.5, 0.9, 46, 5);
 const FLAME = new ConeGeometry(0.9, 2.8, 5);
 const FLAMES_PER_FIRE = 12;
+const SHEET = new PlaneGeometry(1, 1);
+const FLAKE = new CircleGeometry(0.55, 5);
+const FLAKES = 90;
+/** Drawn by `sync` for as long as they last, so they need no burst as well. */
+const DRAWN_ELSEWHERE: ReadonlySet<Cue["kind"]> = new Set(["stormSoon", "storm", "stormOver"]);
 
 function opacityOf(mesh: Object3D, opacity: number): void {
     ((mesh as Mesh).material as MeshBasicMaterial).opacity = opacity;
@@ -81,6 +92,9 @@ export class ChallengeEffects {
     private readonly zones: Group[] = [];
     private readonly fires: Group[] = [];
     private readonly markers: Mesh[] = [];
+    private readonly wet: Group[] = [];
+    private readonly cracked: Group[] = [];
+    private readonly snow = new Group();
     private readonly aim = new Group();
 
     constructor(scene: Scene) {
@@ -88,6 +102,10 @@ export class ChallengeEffects {
         this.aim.add(flat(RING, 0xffffff, 0.95, 0.12), flat(DISC, 0xffffff, 0.16, 0.1));
         this.aim.visible = false;
         scene.add(this.aim);
+        this.snow.add(flat(SHEET, 0xe8f5ff, 0.6, 0.2), flat(SHEET, 0xffffff, 0.95, 0.22));
+        for (let i = 0; i < FLAKES; i++) this.snow.add(flat(FLAKE, 0xffffff, 0.9, 5));
+        this.snow.visible = false;
+        scene.add(this.snow);
     }
 
     showAim(x: number, y: number, radius: number, color: number): void {
@@ -104,6 +122,7 @@ export class ChallengeEffects {
     }
 
     play(cue: Cue, now: number): void {
+        if (DRAWN_ELSEWHERE.has(cue.kind)) return;
         const group = new Group();
         const color = COLORS[cue.kind];
         const ring = flat(RING, color, 1, 0.14);
@@ -136,14 +155,75 @@ export class ChallengeEffects {
         this.syncBursts(now);
         this.syncZones(challenge, now);
         this.syncFires(challenge, now);
+        this.syncStorm(challenge, now);
+        this.syncGround(this.wet, challenge.springs?.wet ?? [], 0x3fb6c9, 0x2f9fb5, now);
+        this.syncGround(this.cracked, challenge.springs?.cracked ?? [], 0x8a5a30, 0x6b4526, now);
         this.syncMarkers(animals, now);
     }
 
     reset(): void {
         for (const burst of this.bursts.splice(0)) this.discard(burst.group);
-        for (const group of [...this.zones.splice(0), ...this.fires.splice(0)]) this.discard(group);
+        for (const group of [...this.zones.splice(0), ...this.fires.splice(0), ...this.wet.splice(0), ...this.cracked.splice(0)]) this.discard(group);
         for (const marker of this.markers) marker.visible = false;
+        this.snow.visible = false;
         this.hideAim();
+    }
+
+    /**
+     * The storm is a wall of snow crossing the map. While it is only a warning
+     * the edge it will come from glows, and grows with the time left, so the
+     * player can read both where from and how soon.
+     */
+    private syncStorm(challenge: Challenge, now: number): void {
+        const storm = challenge.blizzards?.storm ?? null;
+        this.snow.visible = storm !== null;
+        if (!storm) return;
+        const size = CHALLENGE_SIZE;
+        const waiting = storm.warning > 0;
+        const near = waiting ? 0 : Math.max(0, storm.front - STORM_DEPTH);
+        const far = waiting ? 2 + 5 * (1 - storm.warning / STORM_WARNING) : Math.min(size, storm.front);
+        const place = (mesh: Object3D, from: number, to: number): void => {
+            const middle = (from + to) / 2;
+            const along = storm.forward ? middle : size - middle;
+            const depth = Math.max(0.01, to - from);
+            mesh.position.x = storm.axis === "x" ? along : size / 2;
+            mesh.position.z = storm.axis === "x" ? size / 2 : along;
+            // The sheet lies flat, so its local y is the world's z.
+            mesh.scale.set(storm.axis === "x" ? depth : size, storm.axis === "x" ? size : depth, 1);
+        };
+        const [sheet, edge, ...flakes] = this.snow.children;
+        place(sheet, near, far);
+        place(edge, Math.max(0, far - 1.4), far);
+        opacityOf(sheet, waiting ? 0.45 + 0.35 * Math.sin(now * 8) : 0.42);
+        flakes.forEach((flake, i) => {
+            flake.visible = !waiting;
+            // Streams across the wall; each flake keeps its own lane and pace.
+            const across = (i * 37.7) % size;
+            const depth = (i * 11.3 + now * (18 + (i % 5) * 6)) % STORM_DEPTH;
+            const travelled = storm.front - depth;
+            if (travelled < 0 || travelled > size) flake.visible = false;
+            const along = storm.forward ? travelled : size - travelled;
+            flake.position.x = storm.axis === "x" ? along : across;
+            flake.position.z = storm.axis === "x" ? across : along;
+        });
+    }
+
+    /** Wet or cracked ground: a stain that fades as its time runs out. */
+    private syncGround(groups: Group[], grounds: readonly Ground[], fill: number, rim: number, now: number): void {
+        this.resize(groups, grounds.length, () => {
+            const group = new Group();
+            group.add(flat(DISC, fill, 0.5, 0.05), flat(RING, rim, 0.8, 0.06));
+            return group;
+        });
+        grounds.forEach((ground, index) => {
+            const group = groups[index];
+            const left = ground.ticksLeft / ground.ticksTotal;
+            const strength = left > 0.25 ? 1 : 0.6 + 0.4 * Math.sin(now * 6);
+            group.position.set(ground.x, 0, ground.y);
+            group.scale.set(ground.radius, 1, ground.radius);
+            opacityOf(group.children[0], 0.5 * strength);
+            opacityOf(group.children[1], 0.8 * strength);
+        });
     }
 
     private syncBursts(now: number): void {
