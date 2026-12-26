@@ -307,3 +307,52 @@ describe("wheel zoom at the pointer", () => {
         observer.dispose();
     });
 });
+
+describe("touch gestures", () => {
+    /** An observer whose window listeners can be fired as well as its canvas. */
+    function touchObserver() {
+        const page = listenerDom();
+        vi.stubGlobal("window", page.dom);
+        const canvas = listenerDom();
+        const observer = new ObserverCamera(renderContext().camera, canvas.dom, 200, 200);
+        const finger = (pointerId: number, clientX: number, clientY: number) => ({ pointerId, clientX, clientY, button: 0 });
+        return {
+            observer,
+            down: (id: number, x: number, y: number) => canvas.fire("pointerdown", finger(id, x, y)),
+            move: (id: number, x: number, y: number) => page.fire("pointermove", finger(id, x, y)),
+            lift: (id: number, type = "pointerup") => page.fire(type, finger(id, 0, 0)),
+        };
+    }
+
+    it("zooms by how far two fingers spread, instead of leaving it to the page", () => {
+        const { observer, down, move } = touchObserver();
+        down(1, 270, 180);
+        down(2, 370, 180);
+        move(2, 470, 180);
+        expect(observer.getZoom()).toBeCloseTo(2, 5);
+        expect(observer.isDragging()).toBe(false);
+    });
+
+    it("slides with two fingers that keep their distance", () => {
+        const { observer, down, move } = touchObserver();
+        down(1, 270, 180);
+        down(2, 370, 180);
+        move(1, 250, 180);
+        move(2, 350, 180);
+        expect(observer.getZoom()).toBeCloseTo(1, 1);
+        expect(observer.viewState().panX).toBeGreaterThan(0);
+    });
+
+    it("goes back to a one-finger drag once every finger has left", () => {
+        const { observer, down, move, lift } = touchObserver();
+        down(1, 270, 180);
+        down(2, 370, 180);
+        lift(1);
+        lift(2, "pointercancel");
+        const { zoom, panX } = observer.viewState();
+        down(3, 300, 180);
+        move(3, 260, 180);
+        expect(observer.getZoom()).toBe(zoom);
+        expect(observer.viewState().panX).toBeGreaterThan(panX);
+    });
+});

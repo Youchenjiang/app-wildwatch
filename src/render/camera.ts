@@ -50,6 +50,8 @@ export class ObserverCamera {
     private followId: number | null = null;
     private followPos: THREE.Vector3 | null = null;
     private dragging = false;
+    /** Fingers currently on the map, by pointer id. */
+    private readonly touches = new Map<number, ZoomAnchor>();
     private lastX = 0;
     private lastY = 0;
     private readonly disposers: Array<() => void> = [];
@@ -75,11 +77,17 @@ export class ObserverCamera {
         };
         const onDown = (event: PointerEvent): void => {
             if (event.button !== 0) return;
-            this.dragging = true;
+            this.touches.set(event.pointerId, { clientX: event.clientX, clientY: event.clientY });
+            // A second finger turns the drag into a pinch.
+            this.dragging = this.touches.size === 1;
             this.lastX = event.clientX;
             this.lastY = event.clientY;
         };
         const onMove = (event: PointerEvent): void => {
+            if (this.touches.size === 2 && this.touches.has(event.pointerId)) {
+                this.pinch(event);
+                return;
+            }
             if (!this.dragging) return;
             const dx = event.clientX - this.lastX;
             const dy = event.clientY - this.lastY;
@@ -93,19 +101,42 @@ export class ObserverCamera {
             // Screen right/up maps to world (x, -z) in this top-down view.
             this.panBy(-dx * worldPerPx, -dy * worldPerPx);
         };
-        const onUp = (): void => {
+        const onUp = (event: PointerEvent): void => {
+            this.touches.delete(event.pointerId);
             this.dragging = false;
         };
         this.dom.addEventListener("wheel", onWheel, { passive: false });
         this.dom.addEventListener("pointerdown", onDown);
         window.addEventListener("pointermove", onMove);
         window.addEventListener("pointerup", onUp);
+        // The browser taking a touch away must not leave a finger behind.
+        window.addEventListener("pointercancel", onUp);
         this.disposers.push(() => {
             this.dom.removeEventListener("wheel", onWheel);
             this.dom.removeEventListener("pointerdown", onDown);
             window.removeEventListener("pointermove", onMove);
             window.removeEventListener("pointerup", onUp);
+            window.removeEventListener("pointercancel", onUp);
         });
+    }
+
+    /** Two fingers: spread to zoom about the point between them, slide to pan. */
+    private pinch(event: PointerEvent): void {
+        const before = [...this.touches.values()];
+        this.touches.set(event.pointerId, { clientX: event.clientX, clientY: event.clientY });
+        const after = [...this.touches.values()];
+        const spread = ([a, b]: ZoomAnchor[]): number => Math.hypot(a.clientX - b.clientX, a.clientY - b.clientY);
+        const middle = ([a, b]: ZoomAnchor[]): ZoomAnchor => ({
+            clientX: (a.clientX + b.clientX) / 2,
+            clientY: (a.clientY + b.clientY) / 2,
+        });
+        const from = middle(before);
+        const to = middle(after);
+        const worldPerPx = (2 * this.viewHeight()) / this.dom.getBoundingClientRect().height;
+        this.panBy((from.clientX - to.clientX) * worldPerPx, (from.clientY - to.clientY) * worldPerPx);
+        // Two fingers on the same spot have no spread to measure against.
+        const start = Math.max(1, spread(before));
+        this.setZoom((this.zoomFactor * spread(after)) / start, to);
     }
 
     /** Current half-height of the camera's view in world units. */
