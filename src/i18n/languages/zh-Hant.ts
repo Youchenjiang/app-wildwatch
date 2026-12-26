@@ -16,10 +16,10 @@ import type { SpeciesKind } from "../../sim/types";
 const kinds: Record<SpeciesKind, string> = { herbivore: "草食", carnivore: "肉食" };
 
 const powers: Record<PowerId, { name: string; hint: string }> = {
-    rain: { name: "下雨", hint: "圈內長出青草，也能滅火" },
-    sanctuary: { name: "保護圈", hint: "肉食進不來，圈內不怕火、病和冷" },
-    offering: { name: "丟肉", hint: "餵飽附近的肉食" },
-    lightning: { name: "閃電", hint: "圈內的動物全部倒下，草食肉食都會" },
+    rain: { name: "下雨", hint: "長草、滅火" },
+    sanctuary: { name: "保護圈", hint: "擋住肉食和災害" },
+    offering: { name: "丟肉", hint: "餵飽肉食" },
+    lightning: { name: "閃電", hint: "圈內動物全倒" },
 };
 
 /** What the coming season brings: what happens, then what to do about it. */
@@ -44,25 +44,25 @@ const goals: Record<GoalId, (target: number) => string> = {
 };
 
 const boons: Record<BoonId, { name: string; desc: string }> = {
-    heavyRain: { name: "雨下得更大", desc: "每次下雨多長 8 叢草" },
-    longSanctuary: { name: "保護圈更久", desc: "保護圈多撐 60% 的時間" },
-    feast: { name: "肉丟得更多", desc: "每次丟肉多 2 塊" },
-    thriftyBolt: { name: "閃電更便宜", desc: "閃電只要 2 點法力" },
-    wellspring: { name: "法力恢復更快", desc: "恢復速度快 25%" },
-    vessel: { name: "能存更多法力", desc: "上限多 4 點，而且現在就補滿" },
-    fertile: { name: "草長得更快", desc: "從現在起快 20%" },
+    heavyRain: { name: "雨下得更大", desc: "每次多 8 叢草" },
+    longSanctuary: { name: "保護圈更久", desc: "多撐 60% 的時間" },
+    feast: { name: "肉丟得更多", desc: "每次多 2 塊" },
+    thriftyBolt: { name: "閃電更便宜", desc: "只要 2 點法力" },
+    wellspring: { name: "法力恢復更快", desc: "快 25%" },
+    vessel: { name: "能存更多法力", desc: "上限多 4 點，現在就補滿" },
+    fertile: { name: "草長得更快", desc: "快 20%" },
     newHerd: { name: "來一群草食", desc: "馬上多 14 隻" },
     newPack: { name: "來一群肉食", desc: "馬上多 4 隻" },
     thickCoat: { name: "草食更耐餓", desc: "體力消耗少 25%" },
     leanHunter: { name: "肉食更耐餓", desc: "體力消耗少 20%" },
-    sageHerbivore: { name: "草食變聰明", desc: "最會找草的那隻，教會所有同伴" },
-    sageCarnivore: { name: "肉食變聰明", desc: "最會打獵的那隻，教會所有同伴" },
+    sageHerbivore: { name: "草食變聰明", desc: "更會找草" },
+    sageCarnivore: { name: "肉食變聰明", desc: "更會打獵" },
 };
 
 const scenes: Record<DifficultyId, { name: string; level: string; asks: string }> = {
-    grassland: { name: "草原", level: "簡單", asks: "讓兩種動物不要太多也不要太少" },
-    ice: { name: "冰河", level: "普通", asks: "每季有暴風雪，先用保護圈罩住草食" },
-    desert: { name: "沙漠", level: "困難", asks: "只有下過雨的地方長草，還要一直換地方" },
+    grassland: { name: "草原", level: "簡單", asks: "別太多，也別太少" },
+    ice: { name: "冰河", level: "普通", asks: "暴風雪前先罩住草食" },
+    desert: { name: "沙漠", level: "困難", asks: "下過雨才有草，要常換地方" },
 };
 
 const deaths: Record<string, string> = {
@@ -101,22 +101,15 @@ export const zhHant = {
         /** The plant cycle starts by dying back, so the first is autumn. */
         seasonNames: ["秋天", "冬天", "春天", "夏天"],
         goalLabel: "任務：",
-        manaName: "法力",
         mana: (now: number, most: number, boosted: boolean) => `法力 ${now} / ${most}${boosted ? "・恢復加快中" : ""}`,
         buttons: { sound: "音效", speed: "切換速度", pause: "暫停或繼續", menu: "選單" },
 
         menu: {
             heading: "你是老天爺",
-            intro: "讓<em>草食動物</em>和<strong>肉食動物</strong>都活過 8 季。有一種死光就輸了。",
-            how: [
-                { label: "用法力：", text: "選下面一種，再點地圖上的位置" },
-                { label: "顧數量：", text: "兩種都在綠色範圍，法力恢復比較快" },
-                { label: "每季結束：", text: "看下一季會發生什麼，選一個強化" },
-            ],
+            intro: "讓<em>草食</em>和<strong>肉食</strong>都活過 8 季，有一種死光就輸。",
             best: (stars: string, score: number) => `最佳 ${stars} ${score} 分`,
-            notYet: "還沒過關",
             start: "開始",
-            exit: "不玩了，只看動物",
+            exit: "只看動物",
         },
 
         /** Opened during a game, which waits meanwhile. */
@@ -124,31 +117,36 @@ export const zhHant = {
             heading: "先停一下",
             resume: "繼續玩",
             quit: "放棄這局，換場景",
-            helpHeading: "這些是什麼",
+        },
+
+        /** How to play, on a page of its own: what to do and nothing else. */
+        guide: {
+            heading: "玩法說明",
+            back: "返回",
+            powers: "選一種，再點地圖",
+            green: "兩種都留在綠色範圍，法力恢復更快。",
+            goal: "每季結束時完成任務，法力 +3。",
         },
 
         pick: {
             heading: (season: number) => `第 ${season} 季過關！`,
             goalMet: (mana: number) => `✓ 任務完成，法力 +${mana}`,
             goalMissed: "✗ 任務沒完成",
-            balance: (percent: number) => `在綠色範圍的時間 ${percent}%`,
             score: (points: number) => `+${points} 分`,
-            next: (season: number, name: string) => `第 ${season} 季・${name}會遇到`,
-            omen: (name: string, desc: string, tip: string) => `<b>${name}</b>：${desc}。${tip}。`,
+            next: (name: string) => `下一季：${name}`,
+            omen: (name: string, tip: string) => `<b>${name}</b>：${tip}`,
             choose: "選一個強化",
         },
 
         result: {
             won: "過關了！",
             lost: (kind: string) => `${kind}死光了`,
-            survivors: (herbivores: number, carnivores: number) =>
-                `草食 ${herbivores} 隻、肉食 ${carnivores} 隻活了下來。`,
-            why: (season: number, kind: string, causes: string) => `你撐到第 ${season} 季。${kind}主要是${causes}。`,
+            why: (season: number, causes: string) => `撐到第 ${season} 季，主要是${causes}。`,
             cause: (cause: string, count: number) => `${cause} ${count} 隻`,
             causeJoin: "、",
-            starWin: "兩種動物都活過 8 季",
-            starGoals: (target: number, met: number) => `完成 ${target} 個任務（完成 ${met} 個）`,
-            starBalance: (target: number, share: number) => `${target}% 的時間都在綠色範圍（${share}%）`,
+            starWin: "兩種都活過 8 季",
+            starGoals: (target: number, met: number) => `任務 ${met} / ${target}`,
+            starBalance: (target: number, share: number) => `綠色範圍 ${share}% / ${target}%`,
             score: "分",
             newBest: "・新紀錄",
             again: "再玩一局",
@@ -187,8 +185,8 @@ export const zhHant = {
         challenge: "開始遊戲",
         challengeNote: "你是老天爺，讓兩種動物活過 8 季",
         observe: "不玩遊戲，只看動物",
-        intro: "選一個場景，看<em>草食</em>和<em>肉食</em>動物怎麼過日子。<b>點一隻動物</b>，可以看牠的體力和記得的事。",
-        sceneLabel: "或只看動物：選場景",
+        intro: "選一個場景。<b>點一隻動物</b>，可以看牠的體力和記憶。",
+        sceneLabel: "選場景",
         scenes: {
             Grassland: { name: "草原", desc: "草多，兩種動物都好過" },
             "Ice Age": { name: "冰河", desc: "草少，動物要走遠一點找吃的" },
@@ -310,7 +308,7 @@ export const zhHant = {
 
     sandbox: {
         title: "🧪 動手改",
-        notice: "改了之後，這一局會標成「改過」，不算自然發展的結果。",
+        notice: "改了之後，這一局會標成「改過」。",
         reproductionLabel: "動物怎麼生寶寶",
         now: (description: string) => `現在：${description}`,
         growth: "草長多快：",
@@ -327,16 +325,16 @@ export const zhHant = {
 
     /** Shown when a label marked with a question mark is tapped. */
     help: {
-        omen: "這一季會發生的事。每季不一樣，上一季結束時會先告訴你。",
-        goal: "這一季結束的那一刻會檢查，做到了法力 +3。沒做到也不會輸。",
-        herbivore: "綠色範圍是 25 到 90 隻。太少會死光，太多會把草吃光。",
-        carnivore: "綠色範圍是 5 到 22 隻。太少會死光，太多會把草食吃光。",
-        mana: "用一次扣幾點，寫在按鈕右上角。會自己慢慢恢復，兩種動物都在綠色範圍時更快。",
-        clock: "動物每動一下算一步。草有生長季節，時快時慢。",
-        species: "橫條是平均體力。新生和死亡，算的是最近 100 步。",
-        kin: "肉食會吃屍體，有時剛好是自己的長輩或晚輩。",
-        rescue: "肉食快死光、肉食太多或草食太少時，電腦會自動出手調整，不是動物自己撐過來的。",
-        family: "第幾代：從一開始那批動物算起。長輩還活著：有多少動物的爸媽或祖先還活著。",
+        omen: "這一季會發生的事，每季不同。",
+        goal: "這一季結束時做到，法力 +3。沒做到不會輸。",
+        herbivore: "25 到 90 隻最好。太多會把草吃光。",
+        carnivore: "5 到 22 隻最好。太多會把草食吃光。",
+        mana: "使用能力要花法力，會自己恢復。兩種都在綠色範圍時更快。",
+        clock: "動物動一下算一步。",
+        species: "橫條是平均體力。新生和死亡算最近 100 步。",
+        kin: "肉食會吃屍體，有時剛好是自己的親人。",
+        rescue: "數量快出問題時，電腦會自動出手，不是動物自己撐過來的。",
+        family: "第幾代：從最早那批算起。長輩還活著：爸媽或祖先還在的比例。",
     },
 };
 

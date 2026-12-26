@@ -362,10 +362,12 @@
 #challenge .ch-card {
     width: 100%;
     max-width: 480px;
-    max-height: 100%;
-    padding: 20px 18px calc(18px + env(safe-area-inset-bottom, 0px));
+    display: flex;
+    flex-direction: column;
+    /* A strip of the map stays in view, so the heading never touches the
+       browser's own bar. */
+    max-height: calc(100% - 16px);
     box-sizing: border-box;
-    overflow-y: auto;
     background: #15211a;
     border-radius: 20px 20px 0 0;
     animation: ch-rise 0.25s ease-out;
@@ -379,29 +381,102 @@
 
 #challenge .ch-title {
     display: flex;
+    flex: none;
     align-items: center;
     justify-content: space-between;
     gap: 12px;
-    margin-bottom: 6px;
+    padding: 18px 18px 8px;
 }
 
 #challenge .ch-title h2 {
     margin: 0;
 }
 
-/* What each word and button means, under the paused game. */
-#challenge .ch-about {
-    margin: 0;
+/* Only this part scrolls, so the heading is in view on the shortest screen. */
+#challenge .ch-body {
+    min-height: 0;
+    padding: 0 18px calc(18px + env(safe-area-inset-bottom, 0px));
+    overflow-y: auto;
 }
 
-#challenge .ch-about dt {
-    font-weight: 700;
+#challenge .ch-pair {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
 }
 
-#challenge .ch-about dd {
-    margin: 0 0 8px;
-    font-size: 14px;
+#challenge .ch-pair .language-menu select {
+    flex: 1;
+    min-width: 0;
+    min-height: 48px;
+}
+
+#challenge .ch-secondary {
+    width: 100%;
+    min-height: 48px;
+    font-size: 16px;
+    background: #20332a;
+    border: 1px solid #35503e;
+    border-radius: 12px;
+}
+
+#challenge .ch-body > .ch-primary,
+#challenge .ch-body > .ch-pair + .ch-secondary {
+    margin: 8px 0;
+}
+
+/* How to play: one tile per power, then the two rules that matter. */
+#challenge .ch-tiles {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+    margin: 0 0 12px;
+    padding: 0;
+    list-style: none;
+}
+
+#challenge .ch-tiles li {
+    display: grid;
+    grid-template-columns: 34px minmax(0, 1fr);
+    align-items: center;
+    column-gap: 8px;
+    padding: 8px 10px;
+    background: #20332a;
+    border-radius: 12px;
+}
+
+#challenge .ch-tiles .ch-power-icon {
+    grid-row: span 2;
+    text-align: center;
+}
+
+#challenge .ch-tiles small {
+    font-size: 13px;
+    line-height: 1.35;
     color: #bcd0c1;
+}
+
+#challenge .ch-rule {
+    display: flex;
+    align-items: baseline;
+    gap: 10px;
+}
+
+#challenge .ch-rule i {
+    flex: none;
+    width: 24px;
+    font-style: normal;
+    font-weight: 700;
+    text-align: center;
+    color: #7fe39a;
+}
+
+#challenge .ch-rule .ch-swatch {
+    display: block;
+    align-self: center;
+    height: 10px;
+    background: #57c26e;
+    border-radius: 5px;
 }
 
 #challenge .ch-card h3 {
@@ -423,16 +498,10 @@
     color: #ff8f80;
 }
 
-#challenge .ch-how,
 #challenge .ch-goals {
     margin: 0 0 14px;
     padding: 0;
     list-style: none;
-}
-
-#challenge .ch-how li {
-    margin-bottom: 2px;
-    color: #cfe0d3;
 }
 
 #challenge .ch-choice {

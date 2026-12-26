@@ -171,13 +171,13 @@ export function createChallengeUi(container: HTMLElement, callbacks: ChallengeUi
     /** Draws the open sheet; run again when the language changes. */
     let drawSheet: (() => void) | null = null;
     let unwire = (): void => undefined;
-    const openSheet = (html: string): void => {
+    /** The heading stays put; only what is under it scrolls on a short screen. */
+    const openSheet = (heading: string, body: string): void => {
         unwire();
-        card.innerHTML = html;
+        card.innerHTML = `<div class="ch-title">${heading}</div><div class="ch-body">${body}</div>`;
         localize(card);
         unwire = wireLanguageMenus(card);
         sheet.hidden = false;
-        card.scrollTop = 0;
     };
     const present = (draw: () => void): void => {
         drawSheet = draw;
@@ -208,6 +208,35 @@ export function createChallengeUi(container: HTMLElement, callbacks: ChallengeUi
         }
     };
 
+    let muted = false;
+    const soundText = (): string => {
+        const { soundOn, soundOff } = words().challenge.toast;
+        return muted ? `🔇 ${soundOff}` : `🔊 ${soundOn}`;
+    };
+
+    /** How to play, over whichever sheet asked for it. */
+    const showGuide = (): void => {
+        const back = drawSheet;
+        present(() => {
+            const { guide, powers } = words().challenge;
+            const tiles = POWER_IDS.map(
+                (id) => `
+                <li><span class="ch-power-icon">${POWERS[id].icon}</span><b>${powers[id].name}</b><small>${powers[id].hint}</small></li>`,
+            );
+            openSheet(
+                `<h2>${guide.heading}</h2>`,
+                `<p>${guide.powers}</p>
+                <ul class="ch-tiles">${tiles.join("")}</ul>
+                <p class="ch-rule"><i class="ch-swatch"></i>${guide.green}</p>
+                <p class="ch-rule"><i>✓</i>${guide.goal}</p>
+                <button type="button" class="ch-primary" data-back="1">${guide.back}</button>`,
+            );
+            onEach("back", () => {
+                if (back) present(back);
+            });
+        });
+    };
+
     const updateSpecies = (challenge: Challenge, kind: SpeciesKind): void => {
         const count = challenge.population(kind);
         find(`ch-${kind}-count`).textContent = String(count);
@@ -221,7 +250,7 @@ export function createChallengeUi(container: HTMLElement, callbacks: ChallengeUi
         root,
         insets: () => ({ top: top.offsetHeight, bottom: bottom.offsetHeight }),
 
-        update(challenge, { armed, paused, fast, muted }) {
+        update(challenge, { armed, paused, fast, muted: silent }) {
             const say = words().challenge;
             seasonEl.textContent = seasonText(challenge.season);
             showOmens(challenge.currentOmens.map((omen) => `${omen.icon}${say.omens[omen.id].name}`));
@@ -251,59 +280,70 @@ export function createChallengeUi(container: HTMLElement, callbacks: ChallengeUi
             }
             pauseEl.textContent = paused ? "▶\uFE0E" : "⏸\uFE0E";
             speedEl.textContent = fast ? "2×" : "1×";
-            soundEl.textContent = muted ? "🔇" : "🔊";
-            soundEl.setAttribute("aria-pressed", String(!muted));
+            soundEl.textContent = silent ? "🔇" : "🔊";
+            soundEl.setAttribute("aria-pressed", String(!silent));
+            if (muted !== silent) {
+                muted = silent;
+                for (const button of card.querySelectorAll("[data-sound]")) button.textContent = soundText();
+            }
         },
 
         showMenu(selected) {
             present(() => {
-                const { menu, scenes } = words().challenge;
+                const { menu, scenes, guide } = words().challenge;
                 const best = loadBest();
                 const choices = Object.values(DIFFICULTIES)
                     .map(({ id, era }) => {
-                        const record = best[id];
                         const swatch = era.groundColor.toString(16).padStart(6, "0");
                         return `
                         <button type="button" class="ch-choice${id === selected ? " last" : ""}" data-difficulty="${id}">
                             <span class="ch-choice-icon" style="background:#${swatch}"></span>
                             <span><b>${scenes[id].name}・${scenes[id].level}</b>
                             <small>${scenes[id].asks}</small>
-                            <small class="ch-record">${record ? menu.best(starText(record.stars), record.score) : menu.notYet}</small></span>
+                            <small class="ch-record" data-record="${id}" hidden></small></span>
                             <span class="ch-go">${menu.start}</span>
                         </button>`;
                     })
                     .join("");
-                openSheet(`
-                    <div class="ch-title"><h2>${menu.heading}</h2>${languageMenu()}</div>
-                    <p>${menu.intro}</p>
-                    <ul class="ch-how">${menu.how.map((line) => `<li><b>${line.label}</b>${line.text}</li>`).join("")}</ul>
+                openSheet(
+                    `<h2>${menu.heading}</h2>${languageMenu()}`,
+                    `<p>${menu.intro}</p>
                     ${choices}
-                    <button type="button" class="ch-link" data-exit="1">${menu.exit}</button>
-                `);
+                    <div class="ch-pair">
+                        <button type="button" class="ch-link" data-guide="1">${guide.heading}</button>
+                        <button type="button" class="ch-link" data-exit="1">${menu.exit}</button>
+                    </div>`,
+                );
+                // A saved score comes from the browser's storage, so it goes in as
+                // text and never as markup.
+                for (const line of card.querySelectorAll<HTMLElement>("[data-record]")) {
+                    const record = best[line.dataset["record"] as DifficultyId];
+                    if (!record) continue;
+                    line.textContent = menu.best(starText(record.stars), record.score);
+                    line.hidden = false;
+                }
                 onEach("difficulty", (id) => callbacks.onStart(id as DifficultyId));
+                onEach("guide", () => showGuide());
                 onEach("exit", () => callbacks.onExit());
             });
         },
 
         showOptions() {
             present(() => {
-                const { challenge, help, kinds } = words();
-                const { options, powers, goalLabel } = challenge;
-                const about = [
-                    ...POWER_IDS.map((id) => [`${POWERS[id].icon} ${powers[id].name}`, powers[id].hint]),
-                    [goalLabel.replace(/[:：]\s*$/u, ""), help.goal],
-                    [kinds.herbivore, help.herbivore],
-                    [kinds.carnivore, help.carnivore],
-                    [challenge.manaName, help.mana],
-                ];
-                openSheet(`
-                    <div class="ch-title"><h2>${options.heading}</h2>${languageMenu()}</div>
-                    <button type="button" class="ch-primary" data-resume="1">${options.resume}</button>
-                    <button type="button" class="ch-link" data-menu="1">${options.quit}</button>
-                    <h3>${options.helpHeading}</h3>
-                    <dl class="ch-about">${about.map(([name, what]) => `<dt>${name}</dt><dd>${what}</dd>`).join("")}</dl>
-                `);
+                const { options, guide } = words().challenge;
+                openSheet(
+                    `<h2>${options.heading}</h2>`,
+                    `<button type="button" class="ch-primary" data-resume="1">${options.resume}</button>
+                    <div class="ch-pair">
+                        <button type="button" class="ch-secondary" data-sound="1">${soundText()}</button>
+                        ${languageMenu()}
+                    </div>
+                    <button type="button" class="ch-secondary" data-guide="1">${guide.heading}</button>
+                    <button type="button" class="ch-link" data-menu="1">${options.quit}</button>`,
+                );
                 onEach("resume", () => callbacks.onResume());
+                onEach("sound", () => callbacks.onSoundToggle());
+                onEach("guide", () => showGuide());
                 onEach("menu", () => callbacks.onMenu());
             });
         },
@@ -316,8 +356,9 @@ export function createChallengeUi(container: HTMLElement, callbacks: ChallengeUi
                 const omens = challenge
                     .omensOf(next)
                     .map(({ id, icon }) => {
-                        const { name, desc, tip } = omenText[id];
-                        return `<p>${pick.omen(`${icon} ${name}`, desc, tip)}</p>`;
+                        const { name, tip } = omenText[id];
+                        const omen = pick.omen(`${icon} ${name}`, tip);
+                        return `<p>${omen}</p>`;
                     })
                     .join("");
                 const offers = challenge.offers
@@ -329,20 +370,19 @@ export function createChallengeUi(container: HTMLElement, callbacks: ChallengeUi
                         </button>`,
                     )
                     .join("");
-                openSheet(`
-                    <h2>${pick.heading(challenge.season + 1)}</h2>
-                    <p class="ch-tally">
+                openSheet(
+                    `<h2>${pick.heading(challenge.season + 1)}</h2>`,
+                    `<p class="ch-tally">
                         <span class="${last.oracleMet ? "met" : "missed"}">${last.oracleMet ? pick.goalMet(ORACLE_MANA) : pick.goalMissed}</span>
-                        <span>${pick.balance(Math.round(last.balance * 100))}</span>
                         <span>${pick.score(last.score)}</span>
                     </p>
                     <div class="ch-forecast">
-                        <small>${pick.next(next + 1, seasonNames[next % SEASONS_IN_YEAR])}</small>
+                        <small>${pick.next(seasonNames[next % SEASONS_IN_YEAR])}</small>
                         ${omens}
                     </div>
                     <h3>${pick.choose}</h3>
-                    ${offers}
-                `);
+                    ${offers}`,
+                );
                 onEach("boon", (id) => callbacks.onBoon(id as BoonId));
             });
         },
@@ -355,23 +395,25 @@ export function createChallengeUi(container: HTMLElement, callbacks: ChallengeUi
                 const won = challenge.phase === "won";
                 const headline = extinct ? result.lost(kinds[extinct]) : result.won;
                 const why = extinct
-                    ? result.why(challenge.season + 1, kinds[extinct], causeSummary(challenge.world.deathCauses[extinct]))
-                    : result.survivors(challenge.population("herbivore"), challenge.population("carnivore"));
+                    ? `<p>${result.why(challenge.season + 1, causeSummary(challenge.world.deathCauses[extinct]))}</p>`
+                    : "";
                 const share = Math.round(challenge.averageBalance * 100);
                 const goals = [
                     [true, result.starWin],
                     [challenge.oraclesMet >= STAR_ORACLES, result.starGoals(STAR_ORACLES, challenge.oraclesMet)],
                     [challenge.averageBalance >= STAR_BALANCE, result.starBalance(STAR_BALANCE * 100, share)],
                 ].map(([met, line]) => `<li class="${met ? "met" : "missed"}">★ ${line}</li>`);
-                openSheet(`
-                    <h2>${headline}</h2>
-                    ${won ? `<div class="ch-stars">${starText(challenge.stars)}</div>` : ""}
-                    <p>${why}</p>
-                    ${won ? `<ul class="ch-goals">${goals.join("")}</ul>` : ""}
+                const stars = won ? `<div class="ch-stars">${starText(challenge.stars)}</div>` : "";
+                const goalList = won ? `<ul class="ch-goals">${goals.join("")}</ul>` : "";
+                openSheet(
+                    `<h2>${headline}</h2>`,
+                    `${stars}
+                    ${why}
+                    ${goalList}
                     <p class="ch-score"><b>${challenge.score}</b> ${result.score}${isBest ? result.newBest : ""}</p>
                     <button type="button" class="ch-primary" data-again="1">${result.again}</button>
-                    <button type="button" class="ch-link" data-menu="1">${result.menu}</button>
-                `);
+                    <button type="button" class="ch-link" data-menu="1">${result.menu}</button>`,
+                );
                 onEach("again", () => callbacks.onStart(challenge.difficulty.id));
                 onEach("menu", () => callbacks.onMenu());
             });

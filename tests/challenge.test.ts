@@ -339,4 +339,17 @@ describe("challenge words and records", () => {
         expect(loadBest()).toEqual({});
         expect(() => saveBest("ice", { score: 1, stars: 1 })).not.toThrow();
     });
+
+    it("takes nothing from storage but results the game can have had", () => {
+        const stored = {
+            grassland: { score: 1200, stars: 3 },
+            ice: { score: "<img src=x onerror=alert(1)>", stars: 1 },
+            desert: { score: 10, stars: 99 },
+            elsewhere: { score: 1, stars: 1 },
+        };
+        vi.stubGlobal("localStorage", { getItem: () => JSON.stringify(stored) });
+        expect(loadBest()).toEqual({ grassland: { score: 1200, stars: 3 } });
+        vi.stubGlobal("localStorage", { getItem: () => "null" });
+        expect(loadBest()).toEqual({});
+    });
 });
