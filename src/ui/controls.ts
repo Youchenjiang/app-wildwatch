@@ -1,4 +1,5 @@
-import { DEFAULT_TICKS_PER_SECOND, speedLabel } from "../observe/pacing";
+import { localize, onLanguageChange, says, titled, words } from "../i18n";
+import { DEFAULT_TICKS_PER_SECOND } from "../observe/pacing";
 
 /**
  * Observer control bar: pause, speed, replay review, camera reset, changing
@@ -42,21 +43,21 @@ export function createControls(container: HTMLElement, callbacks: ControlsCallba
     bar.id = "controls";
     bar.innerHTML = `
         <div class="ctl-row">
-            <button id="ctl-pause" title="空白鍵">⏸ 暫停</button>
+            <button id="ctl-pause" ${titled("controls.pauseTitle")}></button>
             <div class="ctl-speed">
-                <button id="ctl-slower" title="減速（每秒 tick 數）">−</button>
-                <span id="ctl-speed-label">${speedLabel(DEFAULT_TICKS_PER_SECOND)}</span>
-                <button id="ctl-faster" title="加速（每秒 tick 數）">＋</button>
+                <button id="ctl-slower" ${titled("controls.slower")}>−</button>
+                <span id="ctl-speed-label"></span>
+                <button id="ctl-faster" ${titled("controls.faster")}>＋</button>
             </div>
-            <button id="ctl-restart" title="以目前設定重新投放（R）">↻ 重來</button>
+            <button id="ctl-restart" ${titled("controls.restartTitle")} ${says("controls.restart")}></button>
             <span class="ctl-sep"></span>
-            <button id="ctl-cam" title="重置視角">🎯 視角</button>
-            <button id="ctl-setup" title="選擇場景與繁殖方式，重新投放">⚙ 換設定</button>
-            <button id="ctl-sandbox" title="開啟沙盒實驗控制面板，進行運行中干預">🧪 沙盒</button>
-            <button id="ctl-end" title="結束本局">⏹ 結束</button>
+            <button id="ctl-cam" ${titled("controls.cameraTitle")} ${says("controls.camera")}></button>
+            <button id="ctl-setup" ${titled("controls.setupTitle")} ${says("controls.setup")}></button>
+            <button id="ctl-sandbox" ${titled("controls.sandboxTitle")} ${says("controls.sandbox")}></button>
+            <button id="ctl-end" ${titled("controls.endTitle")} ${says("controls.end")}></button>
         </div>
         <div class="ctl-replay" id="ctl-replay" hidden>
-            <button id="ctl-live">◀ 返回即時</button>
+            <button id="ctl-live" ${says("controls.live")}></button>
             <input id="ctl-scrub" type="range" min="0" max="0" value="0" step="1" />
             <span id="ctl-frame-label">0 / 0</span>
         </div>
@@ -77,6 +78,13 @@ export function createControls(container: HTMLElement, callbacks: ControlsCallba
     const frameLabel = findElement<HTMLElement>("#ctl-frame-label");
     const liveBtn = findElement<HTMLButtonElement>("#ctl-live");
     let replaying = false;
+    let speed = DEFAULT_TICKS_PER_SECOND;
+    const showSpeed = (): void => {
+        speedLabelEl.textContent = words().controls.speed(speed);
+    };
+    localize(bar);
+    showSpeed();
+    onLanguageChange(showSpeed);
 
     pauseBtn.addEventListener("click", () => callbacks.onPauseToggle());
     findElement<HTMLButtonElement>("#ctl-slower").addEventListener("click", () => callbacks.onSpeedChange(-1));
@@ -98,10 +106,11 @@ export function createControls(container: HTMLElement, callbacks: ControlsCallba
 
     return {
         setPaused(paused: boolean): void {
-            pauseBtn.textContent = paused ? "▶ 繼續" : "⏸ 暫停";
+            pauseBtn.textContent = paused ? words().controls.resume : words().controls.pause;
         },
         setSpeed(ticksPerSecond: number): void {
-            speedLabelEl.textContent = speedLabel(ticksPerSecond);
+            speed = ticksPerSecond;
+            showSpeed();
         },
         setReplayVisible(visible: boolean, frameCount = 0): void {
             const wasHidden = replayBox.hidden;

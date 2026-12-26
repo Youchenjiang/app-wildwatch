@@ -1,3 +1,4 @@
+import { explains, localize, onLanguageChange, says, titled, words } from "../i18n";
 import type { ReplayFrame } from "../observe/replay";
 import { seasonAbundanceAt } from "../sim/world";
 import type { World, TurnRecord } from "../sim/world";
@@ -39,10 +40,7 @@ function formatKinSides(
     if (kinMeals <= 0 || kinAncestorMeals + kinDescendantMeals !== kinMeals) {
         return "";
     }
-    if (kinDescendantMeals === 0) {
-        return "（全為親代）";
-    }
-    return `（親代 ${kinAncestorMeals} · 子代 ${kinDescendantMeals}）`;
+    return words().hud.kinSides(kinAncestorMeals, kinDescendantMeals);
 }
 
 export function kinStatText(
@@ -51,19 +49,19 @@ export function kinStatText(
     kinAncestorMeals = 0,
     kinDescendantMeals = 0,
 ): string {
-    if (carrionMeals <= 0) return "近親取食 —";
+    if (carrionMeals <= 0) return words().hud.kinNone;
     const pct = Math.round((kinMeals / carrionMeals) * 100);
     // Only break the total down when the two sides actually account for it.
     // A caller that passes no split (both zero with meals on the books) gets
     // no claim rather than an invented "all forebears".
     const sides = formatKinSides(kinMeals, kinAncestorMeals, kinDescendantMeals);
-    return `近親取食 ${kinMeals} · 佔腐食 ${pct}%${sides}`;
+    return words().hud.kin(kinMeals, pct, sides);
 }
 
 /** What the game-over veil says, and whether it belongs on screen at all. */
 export interface GameOverVeil {
     hidden: boolean;
-    /** The species that died out, e.g. 草食族群滅絕. Empty while hidden. */
+    /** Which species died out. Empty while hidden. */
     title: string;
     sub: string;
 }
@@ -79,17 +77,15 @@ export interface GameOverVeil {
  */
 export function gameOverVeil(
     over: SpeciesKind | null,
-    turn: number,
     tick: number,
     intervened = false,
 ): GameOverVeil {
     if (over === null) return { hidden: true, title: "", sub: "" };
-    const name = over === "herbivore" ? "草食" : "肉食";
-    const modeNote = intervened ? " · ⚠️ 人為干預局" : "";
+    const { hud, kinds } = words();
     return {
         hidden: false,
-        title: `${name}族群滅絕`,
-        sub: `本次訓練於回合 ${turn} 結束 · 共 ${tick} ticks${modeNote}`,
+        title: hud.overTitle(kinds[over]),
+        sub: hud.overSub(tick.toLocaleString("en-US"), intervened),
     };
 }
 
@@ -164,9 +160,12 @@ function resolveHudCounts(world: World, replay?: ReplayFrame): HudCounts {
     };
 }
 
-function formatSeasonSuffix(abundance: number | null): string {
+/** How grass is growing right now, in one word instead of a percentage. */
+function paceText(abundance: number | null): string {
     if (abundance === null) return "";
-    return ` · 季節 ${Math.round(abundance * 100)}%`;
+    const { paces } = words().hud;
+    if (abundance >= 2 / 3) return paces.fast;
+    return abundance >= 1 / 3 ? paces.normal : paces.slow;
 }
 
 interface LineageLegendElements {
@@ -174,6 +173,12 @@ interface LineageLegendElements {
     deepest: Element;
     kin: Element;
     near: Element;
+}
+
+function speciesMeta(record: TurnRecord, kind: SpeciesKind): string {
+    const energy = Math.round(record.avgEnergy[kind]);
+    const generation = Math.round(record.avgGeneration[kind]);
+    return words().hud.speciesMeta(energy, generation, record.births[kind], record.deaths[kind]);
 }
 
 function updateMetrics(
@@ -188,10 +193,8 @@ function updateMetrics(
     if (!record) return;
     barHerbEl.style.width = `${Math.min(100, record.avgEnergy.herbivore).toFixed(0)}%`;
     barCarnEl.style.width = `${Math.min(100, record.avgEnergy.carnivore).toFixed(0)}%`;
-    metaHerbEl.textContent =
-        `均能 ${record.avgEnergy.herbivore.toFixed(0)} · 世代 ${record.avgGeneration.herbivore.toFixed(0)} · 生 ${record.births.herbivore} 死 ${record.deaths.herbivore}`;
-    metaCarnEl.textContent =
-        `均能 ${record.avgEnergy.carnivore.toFixed(0)} · 世代 ${record.avgGeneration.carnivore.toFixed(0)} · 生 ${record.births.carnivore} 死 ${record.deaths.carnivore}`;
+    metaHerbEl.textContent = speciesMeta(record, "herbivore");
+    metaCarnEl.textContent = speciesMeta(record, "carnivore");
     kinEl.textContent = kinStatText(
         record.carrionMeals,
         record.kinMeals,
@@ -201,22 +204,22 @@ function updateMetrics(
     lineageLeg.depth.textContent = String(Math.round(record.livingMeanDepth));
     lineageLeg.deepest.textContent = String(Math.round(record.livingMaxDepth));
     lineageLeg.kin.textContent = `${Math.round(record.kinDensity * 100)}%`;
-    lineageLeg.near.textContent = record.meanNearestKin.toFixed(1);
+    lineageLeg.near.textContent = words().hud.kinNearest(record.meanNearestKin.toFixed(1));
 }
 
 export function updateStateBanner(
-    world: { gameOver: SpeciesKind | null; turn: number; tick: number; intervened?: boolean },
+    world: { gameOver: SpeciesKind | null; tick: number; intervened?: boolean },
     paused: boolean,
     stateEl: Element,
     overEl: HTMLElement,
     overTitleEl: Element,
     overSubEl: Element,
 ): void {
-    const veil = gameOverVeil(world.gameOver, world.turn, world.tick, world.intervened);
+    const veil = gameOverVeil(world.gameOver, world.tick, world.intervened);
     overEl.hidden = veil.hidden;
     overEl.style.display = veil.hidden ? "none" : "";
     if (!veil.hidden) {
-        stateEl.textContent = "訓練結束";
+        stateEl.textContent = words().hud.ended;
         stateEl.className = "hud-state dead";
         overTitleEl.textContent = veil.title;
         overSubEl.innerHTML = veil.sub;
@@ -225,10 +228,10 @@ export function updateStateBanner(
     overTitleEl.textContent = "";
     overSubEl.innerHTML = "";
     if (paused) {
-        stateEl.textContent = "已暫停";
+        stateEl.textContent = words().hud.paused;
         stateEl.className = "hud-state paused";
     } else {
-        stateEl.textContent = "運行中";
+        stateEl.textContent = words().hud.running;
         stateEl.className = "hud-state live";
     }
 }
@@ -273,55 +276,56 @@ export function createHud(container: HTMLElement, onRestart?: () => void): Hud {
     el.id = "hud";
     el.innerHTML = `
         <div class="hud-head">
-            <span class="hud-title">演化觀察者</span>
+            <span class="hud-title" ${says("title")}></span>
             <div class="hud-badges">
-                <span class="hud-badge natural" id="hud-mode-badge" title="自然演化基準（未經干預）">🍃 自然</span>
-                <span class="hud-state" id="hud-state">運行中</span>
+                <span class="hud-badge natural" id="hud-mode-badge"></span>
+                <span class="hud-state" id="hud-state"></span>
             </div>
         </div>
-        <div class="hud-turn" id="hud-turn">回合 0 · tick 0</div>
+        <div class="hud-turn" id="hud-turn" ${explains("clock")}></div>
 
         <div class="hud-species">
             <div class="hud-card" id="card-herb">
                 <div class="hud-card-head">
-                    <span class="dot herb"></span><span>草食</span>
+                    <span class="dot herb"></span><span ${says("kinds.herbivore")}></span>
                     <span class="hud-pop-num" id="pop-herb">0</span>
                 </div>
                 <div class="bar"><i id="bar-herb"></i></div>
-                <div class="hud-meta" id="meta-herb">—</div>
+                <div class="hud-meta" id="meta-herb" ${explains("species")}>—</div>
             </div>
             <div class="hud-card" id="card-carn">
                 <div class="hud-card-head">
-                    <span class="dot carn"></span><span>肉食</span>
+                    <span class="dot carn"></span><span ${says("kinds.carnivore")}></span>
                     <span class="hud-pop-num" id="pop-carn">0</span>
                 </div>
                 <div class="bar"><i id="bar-carn"></i></div>
-                <div class="hud-meta" id="meta-carn">—</div>
+                <div class="hud-meta" id="meta-carn" ${explains("species")}>—</div>
             </div>
         </div>
 
-        <div class="hud-stat" id="hud-kin">—</div>
-        <div class="hud-stat" id="hud-god" style="display:flex; justify-content:space-between; align-items:center; gap:4px;">
-            <span id="god-info" title="點擊切換群居/孤狼模式" style="cursor:pointer;">天道 · 守護者</span>
-            <button type="button" id="god-export-btn" title="匯出老天爺大腦與神聖種子記憶" style="background:rgba(255,255,255,0.12); border:1px solid rgba(255,255,255,0.25); color:#fff; font-size:10px; padding:2px 6px; border-radius:3px; cursor:pointer;">匯出記憶</button>
+        <div class="hud-stat" id="hud-kin" ${explains("kin")}>—</div>
+        <div class="hud-stat" id="hud-god">
+            <span id="god-rescues" ${explains("rescue")}></span>
+            <button type="button" id="god-info" ${titled("hud.socialTitle")}></button>
+            <button type="button" id="god-export-btn" ${titled("hud.downloadTitle")} ${says("hud.download")}></button>
         </div>
 
         <div class="hud-chart">
             <div class="hud-chart-tabs">
-                <button type="button" id="tab-pop" class="on">族群</button>
-                <button type="button" id="tab-lineage">血緣</button>
+                <button type="button" id="tab-pop" class="on" ${says("hud.tabCounts")}></button>
+                <button type="button" id="tab-lineage" ${says("hud.tabFamily")}></button>
             </div>
             <div class="hud-chart-legend" id="legend-pop">
-                <span class="key"><i style="background:${HERB_COLOR}"></i>草食</span>
-                <span class="key"><i style="background:${CARN_COLOR}"></i>肉食</span>
-                <span class="key"><i style="background:${PLANT_COLOR}"></i>草</span>
-                <span class="key"><i style="background:${SEASON_COLOR}"></i>季節</span>
+                <span class="key"><i style="background:${HERB_COLOR}"></i><span ${says("kinds.herbivore")}></span></span>
+                <span class="key"><i style="background:${CARN_COLOR}"></i><span ${says("kinds.carnivore")}></span></span>
+                <span class="key"><i style="background:${PLANT_COLOR}"></i><span ${says("hud.grass")}></span></span>
+                <span class="key"><i style="background:${SEASON_COLOR}"></i><span ${says("hud.season")}></span></span>
             </div>
-            <div class="hud-chart-legend" id="legend-lineage">
-                <span class="key"><i style="background:${DEPTH_COLOR}"></i>平均 <b id="leg-depth">0</b></span>
-                <span class="key"><i style="background:${DEEPEST_COLOR}"></i>最深 <b id="leg-deepest">0</b></span>
-                <span class="key"><i style="background:${KIN_COLOR}"></i>有活親 <b id="leg-kin">0%</b></span>
-                <span class="key">最近 <b id="leg-near">0</b> 代</span>
+            <div class="hud-chart-legend" id="legend-lineage" ${explains("family")}>
+                <span class="key"><i style="background:${DEPTH_COLOR}"></i><span ${says("hud.depthMean")}></span> <b id="leg-depth">0</b></span>
+                <span class="key"><i style="background:${DEEPEST_COLOR}"></i><span ${says("hud.depthMost")}></span> <b id="leg-deepest">0</b></span>
+                <span class="key"><i style="background:${KIN_COLOR}"></i><span ${says("hud.kinAlive")}></span> <b id="leg-kin">0%</b></span>
+                <span class="key" id="leg-near"></span>
             </div>
             <svg viewBox="0 0 ${CHART_WIDTH} ${CHART_HEIGHT}" preserveAspectRatio="none">
                 <g id="group-pop">
@@ -337,8 +341,8 @@ export function createHud(container: HTMLElement, onRestart?: () => void): Hud {
                 </g>
             </svg>
         </div>
-        <button type="button" id="hud-toggle" aria-expanded="false">詳細</button>
-        <div class="hud-help">空白鍵 暫停 · +/− 速度 · R 重新投放</div>
+        <button type="button" id="hud-toggle" aria-expanded="false"></button>
+        <div class="hud-help" ${says("hud.keys")}></div>
     `;
     container.appendChild(el);
 
@@ -349,7 +353,7 @@ export function createHud(container: HTMLElement, onRestart?: () => void): Hud {
     overEl.innerHTML = `
         <div class="over-title" id="over-title"></div>
         <div class="over-sub" id="over-sub"></div>
-        <button type="button" id="over-restart">重新投放</button>
+        <button type="button" id="over-restart" ${says("hud.overRestart")}></button>
     `;
     container.appendChild(overEl);
 
@@ -376,6 +380,7 @@ export function createHud(container: HTMLElement, onRestart?: () => void): Hud {
     const metaHerbEl = queryHud("#meta-herb");
     const metaCarnEl = queryHud("#meta-carn");
     const kinEl = queryHud("#hud-kin");
+    const rescuesEl = queryHud("#god-rescues");
     const godInfoEl = queryHud("#god-info");
     const godExportBtn = queryHud<HTMLButtonElement>("#god-export-btn");
     const tabPopEl = queryHud<HTMLElement>("#tab-pop");
@@ -399,17 +404,25 @@ export function createHud(container: HTMLElement, onRestart?: () => void): Hud {
     const overSubEl = queryOver("#over-sub");
 
     let activeWorld: World | null = null;
+    localize(el);
+    localize(overEl);
 
     queryOver<HTMLButtonElement>("#over-restart").addEventListener("click", () => onRestart?.());
 
     // On a phone the panel starts as one line of counts and opens on request;
     // on a wide screen everything is always out and CSS hides this button.
     const toggleEl = queryHud<HTMLButtonElement>("#hud-toggle");
-    toggleEl.addEventListener("click", () => {
-        const open = el.classList.toggle("open");
-        toggleEl.textContent = open ? "收起" : "詳細";
+    const labelToggle = (): void => {
+        const open = el.classList.contains("open");
+        toggleEl.textContent = open ? words().hud.fold : words().hud.open;
         toggleEl.setAttribute("aria-expanded", String(open));
+    };
+    toggleEl.addEventListener("click", () => {
+        el.classList.toggle("open");
+        labelToggle();
     });
+    labelToggle();
+    onLanguageChange(labelToggle);
 
     godInfoEl.addEventListener("click", () => {
         if (!activeWorld) return;
@@ -463,9 +476,8 @@ export function createHud(container: HTMLElement, onRestart?: () => void): Hud {
                 ? world.records.filter((recordItem) => recordItem.tick <= replay.tick)
                 : world.records;
             const counts = resolveHudCounts(world, replay);
-            const seasonSuffix = formatSeasonSuffix(counts.abundance);
-
-            turnEl.textContent = `回合 ${counts.turn} · tick ${counts.tick} · 🌱 ${counts.plantCount}${seasonSuffix}`;
+            const step = counts.tick.toLocaleString("en-US");
+            turnEl.textContent = words().hud.clock(step, counts.plantCount, paceText(counts.abundance));
             popHerbEl.textContent = String(counts.herb);
             popCarnEl.textContent = String(counts.carn);
 
@@ -476,16 +488,12 @@ export function createHud(container: HTMLElement, onRestart?: () => void): Hud {
                 near: legNearEl,
             });
             activeWorld = world;
-            godInfoEl.textContent = formatGodInfo(world);
-            if (world.intervened) {
-                modeBadgeEl.textContent = `🧪 干預 (${world.interventions.length})`;
-                modeBadgeEl.className = "hud-badge intervened";
-                modeBadgeEl.title = `人為干預局（${world.interventions.length} 次變更）`;
-            } else {
-                modeBadgeEl.textContent = "🍃 自然";
-                modeBadgeEl.className = "hud-badge natural";
-                modeBadgeEl.title = "自然演化基準（未經干預）";
-            }
+            rescuesEl.textContent = rescueText(world);
+            godInfoEl.textContent = socialText(world);
+            modeBadgeEl.textContent = world.intervened
+                ? words().hud.changed(world.interventions.length)
+                : words().hud.natural;
+            modeBadgeEl.className = `hud-badge ${world.intervened ? "intervened" : "natural"}`;
             updateStateBanner(world, paused, stateEl, overEl, overTitleEl, overSubEl);
 
             const seasonLen = world.config.plantSeasonLength ?? 0;
@@ -503,13 +511,13 @@ export function createHud(container: HTMLElement, onRestart?: () => void): Hud {
     };
 }
 
-export function formatGodInfo(world: World): string {
-    if (world.godAgent) {
-        const modeLabel = world.config.socialMode === "pack" ? "群居" : "孤狼";
-        const cohesionPct = (
-            (world.config.socialCohesion ?? (world.config.socialMode === "pack" ? 1 : 0)) * 100
-        ).toFixed(0);
-        return `天道神蹟: ${world.godAgent.history.length} · ${modeLabel} (${cohesionPct}%)`;
-    }
-    return "天道未啟用";
+/** The GodAgent steps in by itself; this line is where the player can see it. */
+export function rescueText(world: World): string {
+    return world.godAgent ? words().hud.rescues(world.godAgent.history.length) : words().hud.noRescues;
+}
+
+export function socialText(world: World): string {
+    const pack = world.config.socialMode === "pack";
+    const percent = Math.round((world.config.socialCohesion ?? (pack ? 1 : 0)) * 100);
+    return pack ? words().hud.pack(percent) : words().hud.solitary(percent);
 }

@@ -16,6 +16,8 @@ import { createInspector } from "./ui/inspector";
 import { createSandboxPanel } from "./ui/sandbox-panel";
 import { createWelcome } from "./ui/welcome";
 import { openChallenge } from "./challenge/app";
+import { localizePage } from "./i18n";
+import { attachHelp } from "./i18n/help";
 import { ReplayRecorder } from "./observe/replay";
 import { DEFAULT_TICKS_PER_SECOND, SPEED_STEPS, advanceTicks } from "./observe/pacing";
 import { desertEra, grasslandEra, iceAgeEra } from "./sim/era";
@@ -28,6 +30,8 @@ if (!appElement) {
     throw new Error("Missing #app element");
 }
 const container = appElement;
+localizePage();
+attachHelp(container);
 
 /** Atmosphere colors for the active era, or the neutral default with no era. */
 function eraAtmosphereColors(era?: EraConfig) {

@@ -53,8 +53,3 @@ export function advanceTicks(carry: number, ticksPerSecond: number, dtSeconds: n
     // bigger remainder, and keeping that would turn one stall into a burst.
     return { ticks, carry: Math.min(wanted - ticks, 1) };
 }
-
-/** The speed as shown on the control bar, in the unit being chosen. */
-export function speedLabel(ticksPerSecond: number): string {
-    return `${ticksPerSecond}/s`;
-}
