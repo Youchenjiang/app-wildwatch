@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { LANGUAGES, onLanguageChange, pickLanguage, setLanguage, words } from "../src/i18n";
-import { zhHant, type Messages } from "../src/i18n/zh-Hant";
+import { zhHant, type Messages } from "../src/i18n/languages/zh-Hant";
 import { BALANCE_BAND, ORACLE_MANA } from "../src/sim/challenge";
 
 /** Every text in a language by its path; a function is called with samples. */

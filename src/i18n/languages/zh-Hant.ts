@@ -9,9 +9,9 @@
  * short label that cannot say enough by itself gets an entry in `help`, which
  * the screen shows when the label is tapped.
  */
-import type { BoonId, DifficultyId, GoalId, OmenId, PowerId } from "../sim/challenge";
-import type { ReproductionMode } from "../sim/world";
-import type { SpeciesKind } from "../sim/types";
+import type { BoonId, DifficultyId, GoalId, OmenId, PowerId } from "../../sim/challenge";
+import type { ReproductionMode } from "../../sim/world";
+import type { SpeciesKind } from "../../sim/types";
 
 const kinds: Record<SpeciesKind, string> = { herbivore: "草食", carnivore: "肉食" };
 

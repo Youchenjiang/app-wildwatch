@@ -1,7 +1,7 @@
 /**
  * Which language the page is in, and how the page follows it.
  *
- * To add one: write a file of the same shape as `zh-Hant.ts` (typed as
+ * To add one: write a file in `languages/` of the same shape as `zh-Hant.ts` (typed as
  * `Messages`) and list it in LANGUAGES. No game code holds player-facing text,
  * so nothing else has to change.
  *
@@ -9,13 +9,13 @@
  * `says`, `titled` or `named`, and `localize` fills it in, again and again as
  * the language changes. Everything else asks `words()` each time it is drawn.
  */
-import { en } from "./en";
-import { ja } from "./ja";
-import { nanHant } from "./nan-Hant";
-import { zhHans } from "./zh-Hans";
-import { zhHant, type HelpId, type Messages } from "./zh-Hant";
+import { en } from "./languages/en";
+import { ja } from "./languages/ja";
+import { nanHant } from "./languages/nan-Hant";
+import { zhHans } from "./languages/zh-Hans";
+import { zhHant, type HelpId, type Messages } from "./languages/zh-Hant";
 
-export type { HelpId, Messages } from "./zh-Hant";
+export type { HelpId, Messages } from "./languages/zh-Hant";
 
 /** In the order the language menu shows them. */
 export const LANGUAGES: readonly Messages[] = [zhHant, nanHant, en, ja, zhHans];

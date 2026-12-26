@@ -13,7 +13,7 @@
 
 介面有繁體中文、台語、English、日本語與简体中文。第一次打開時依裝置的語言選，歡迎畫面與遊戲選單（☰）隨時可以換，選過的會記住。網址加上 `?lang=en` 這類參數可指定語言（`zh-Hant`、`nan-Hant-TW`、`en`、`ja`、`zh-Hans`）。
 
-要新增語言，在 `src/i18n/` 仿照 `zh-Hant.ts` 寫一個檔案，再加進 `src/i18n/index.ts` 的 `LANGUAGES`；漏掉的文字會被型別檢查與 `tests/i18n.test.ts` 抓出來。
+要新增語言，在 `src/i18n/languages/` 仿照 `zh-Hant.ts` 寫一個檔案，再加進 `src/i18n/index.ts` 的 `LANGUAGES`；漏掉的文字會被型別檢查與 `tests/i18n.test.ts` 抓出來。
 
 ## 四層演化智慧架構 (Intelligence Architecture)
 
