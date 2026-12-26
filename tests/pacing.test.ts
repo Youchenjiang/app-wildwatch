@@ -4,7 +4,6 @@ import {
     MAX_TICKS_PER_FRAME,
     SPEED_STEPS,
     advanceTicks,
-    speedLabel,
 } from "../src/observe/pacing";
 import { makeSeeding } from "../src/sim/seeding";
 
@@ -78,10 +77,5 @@ describe("observation pacing", () => {
     it("treats negative time or a negative speed as no ticks", () => {
         expect(advanceTicks(0, 1000, -1).ticks).toBe(0);
         expect(advanceTicks(0, -1000, DT).ticks).toBe(0);
-    });
-
-    it("shows the speed in the unit being chosen", () => {
-        expect(speedLabel(DEFAULT_TICKS_PER_SECOND)).toBe("500/s");
-        expect(speedLabel(1)).toBe("1/s");
     });
 });

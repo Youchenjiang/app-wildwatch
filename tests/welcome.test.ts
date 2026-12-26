@@ -35,11 +35,11 @@ describe("welcome picker preselect", () => {
         // The mixed mode was removed from the list; a stale value reaching the
         // picker must not leave every card unselected.
         const stale = { era: grasslandEra, reproduction: "mixed" as "asexual" };
-        expect(preselect(ERAS, stale).mode).toBe(REPRODUCTION_MODES[0].mode);
+        expect(preselect(ERAS, stale).mode).toBe(REPRODUCTION_MODES[0]);
     });
 
     it("offers exactly the modes the simulation supports, default first", () => {
-        expect(REPRODUCTION_MODES.map((modeItem) => modeItem.mode)).toEqual(["asexual", "sexual"]);
+        expect(REPRODUCTION_MODES).toEqual(["asexual", "sexual"]);
     });
 });
 

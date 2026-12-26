@@ -379,7 +379,7 @@ export async function startBrowserSession(options: BrowserOptions = {}): Promise
         flatten: true,
     })) as { sessionId: string };
 
-    const session = new BrowserPage(browser, sessionId, chrome, server, fs, profile, url, width, height);
+    const session = new BrowserPage(browser, sessionId, chrome, server, fs, profile, `${url}?lang=zh-Hant`, width, height);
     try {
         await session.prepare();
         return session;
