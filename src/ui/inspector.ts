@@ -43,7 +43,9 @@ export function createInspector(container: HTMLElement): EntityInspector {
     // gone by the time it lifts and no click ever happens. The card itself
     // stays, and hears the press.
     card.addEventListener("pointerdown", (event) => {
-        if (event.target instanceof Element && event.target.closest("#insp-close")) cardOwner().hide();
+        if (!(event.target instanceof Element)) return;
+        if (event.target.closest("#insp-close")) cardOwner().hide();
+        else if (event.target.closest("#insp-more")) card.classList.toggle("open");
     });
 
     let current: number | null = null;
@@ -74,7 +76,11 @@ export function createInspector(container: HTMLElement): EntityInspector {
         closeBtn.title = words().close;
         closeBtn.textContent = "✕";
         closeBtn.addEventListener("click", onClose);
-        head.append(dot, titleSpan, closeBtn);
+        // On a phone the card opens with the vital signs; the rest is one tap away.
+        const moreBtn = document.createElement("button");
+        moreBtn.id = "insp-more";
+        moreBtn.textContent = card.classList.contains("open") ? words().hud.fold : words().hud.open;
+        head.append(dot, titleSpan, moreBtn, closeBtn);
         return head;
     }
 
@@ -83,8 +89,9 @@ export function createInspector(container: HTMLElement): EntityInspector {
         const say = words().inspector;
         const rowsEl = document.createElement("div");
         rowsEl.className = "insp-rows";
-        const addRow = (label: string, val: string) => {
+        const addRow = (label: string, val: string, className = "") => {
             const rowDiv = document.createElement("div");
+            rowDiv.className = className;
             const lblSpan = document.createElement("span");
             lblSpan.textContent = label;
             const valB = document.createElement("b");
@@ -94,13 +101,13 @@ export function createInspector(container: HTMLElement): EntityInspector {
         };
         addRow(say.energy, `${Math.round(e.energy)} / ${s.maxEnergy}`);
         addRow(say.age, say.ofSteps(e.age, s.maxAge));
-        addRow(say.generation, `${e.generation}`);
         addRow(say.meals, `${e.foodEaten}`);
-        addRow(say.fitness, `${e.fitness.toFixed(0)}`);
         addRow(say.cooldown, say.steps(e.reproduceCooldown));
-        addRow(say.speed, `${s.speed}`);
-        addRow(say.sight, `${s.senseRange}`);
-        addRow(say.memories, `${e.memory.size()}`);
+        addRow(say.generation, `${e.generation}`, "insp-extra");
+        addRow(say.fitness, `${e.fitness.toFixed(0)}`, "insp-extra");
+        addRow(say.speed, `${s.speed}`, "insp-extra");
+        addRow(say.sight, `${s.senseRange}`, "insp-extra");
+        addRow(say.memories, `${e.memory.size()}`, "insp-extra");
         if (e.isJuvenile) {
             const juvDiv = document.createElement("div");
             const lblSpan = document.createElement("span");
@@ -229,11 +236,13 @@ export function createInspector(container: HTMLElement): EntityInspector {
         const kin = e.meals.kinCount();
 
         card.textContent = "";
+        const history = document.createElement("div");
+        history.className = "insp-extra";
+        history.append(...createMemorySection(rows), ...createMealsSection(e, meals, counts, kin));
         card.append(
             createInspectorHead(e, kindName, () => cardOwner().hide()),
             createInspectorRows(e, frozenNow),
-            ...createMemorySection(rows),
-            ...createMealsSection(e, meals, counts, kin),
+            history,
         );
     }
 

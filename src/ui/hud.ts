@@ -303,7 +303,6 @@ export function createHud(container: HTMLElement, onRestart?: () => void): Hud {
             </div>
         </div>
 
-        <div class="hud-stat" id="hud-kin" ${explains("kin")}>—</div>
         <div class="hud-stat" id="hud-god">
             <span id="god-rescues" ${explains("rescue")}></span>
             <button type="button" id="god-info" ${titled("hud.socialTitle")}></button>
@@ -327,6 +326,7 @@ export function createHud(container: HTMLElement, onRestart?: () => void): Hud {
                 <span class="key"><i style="background:${KIN_COLOR}"></i><span ${says("hud.kinAlive")}></span> <b id="leg-kin">0%</b></span>
                 <span class="key" id="leg-near"></span>
             </div>
+            <div class="hud-stat" id="hud-kin" ${explains("kin")}>—</div>
             <svg viewBox="0 0 ${CHART_WIDTH} ${CHART_HEIGHT}" preserveAspectRatio="none">
                 <g id="group-pop">
                     <polyline id="line-season" fill="none" stroke="${SEASON_COLOR}" stroke-width="1" stroke-dasharray="4 3" opacity="0.5" points=""/>
@@ -379,7 +379,7 @@ export function createHud(container: HTMLElement, onRestart?: () => void): Hud {
     const barCarnEl = queryHud<HTMLElement>("#bar-carn");
     const metaHerbEl = queryHud("#meta-herb");
     const metaCarnEl = queryHud("#meta-carn");
-    const kinEl = queryHud("#hud-kin");
+    const kinEl = queryHud<HTMLElement>("#hud-kin");
     const rescuesEl = queryHud("#god-rescues");
     const godInfoEl = queryHud("#god-info");
     const godExportBtn = queryHud<HTMLButtonElement>("#god-export-btn");
@@ -455,6 +455,7 @@ export function createHud(container: HTMLElement, onRestart?: () => void): Hud {
         // so both legends stayed on screen in either view.
         legendPopEl.style.display = lineageView ? "none" : "";
         legendLineageEl.style.display = lineageView ? "" : "none";
+        kinEl.style.display = lineageView ? "" : "none";
         groupPopEl.style.display = lineageView ? "none" : "";
         groupLineageEl.style.display = lineageView ? "" : "none";
         tabPopEl.classList.toggle("on", !lineageView);

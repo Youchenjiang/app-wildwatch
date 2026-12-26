@@ -549,6 +549,11 @@ body,
     font-size: 11px;
 }
 
+/* Only a phone folds the history away; see the end of this file. */
+#inspector #insp-more {
+    display: none;
+}
+
 #inspector .insp-rows > div {
     display: flex;
     justify-content: space-between;
@@ -1373,6 +1378,28 @@ body,
 
     #inspector .insp-head {
         font-size: 15px;
+    }
+
+    #inspector:not(.open) .insp-extra {
+        display: none;
+    }
+
+    #inspector #insp-more {
+        display: block;
+        min-height: 36px;
+        margin: -4px 12px -4px auto;
+        padding: 0 12px;
+        font-family: inherit;
+        font-size: 14px;
+        font-weight: 700;
+        color: #e4f2ea;
+        background: #1d3324;
+        border: 1px solid rgba(130, 170, 140, 0.5);
+        border-radius: 8px;
+    }
+
+    #inspector #insp-more + #insp-close {
+        margin-left: 0;
     }
 
     #inspector #insp-close,
