@@ -663,7 +663,10 @@ body,
 }
 
 #welcome .welcome-panel {
-    display: contents;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 12px;
 }
 
 /* Only a phone folds the observer's choices away; see the end of this file. */
@@ -1377,6 +1380,10 @@ body,
         color: #a8c4b2;
         background: none;
         border: none;
+    }
+
+    #welcome .welcome-panel {
+        width: 100%;
     }
 
     #welcome:not(.observing) .welcome-panel {
