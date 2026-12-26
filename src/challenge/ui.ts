@@ -294,15 +294,13 @@ export function createChallengeUi(container: HTMLElement, callbacks: ChallengeUi
                 const best = loadBest();
                 const choices = Object.values(DIFFICULTIES)
                     .map(({ id, era }) => {
-                        const record = best[id];
                         const swatch = era.groundColor.toString(16).padStart(6, "0");
-                        const score = record && menu.best(starText(record.stars), record.score);
                         return `
                         <button type="button" class="ch-choice${id === selected ? " last" : ""}" data-difficulty="${id}">
                             <span class="ch-choice-icon" style="background:#${swatch}"></span>
                             <span><b>${scenes[id].name}・${scenes[id].level}</b>
                             <small>${scenes[id].asks}</small>
-                            ${score ? `<small class="ch-record">${score}</small>` : ""}</span>
+                            <small class="ch-record" data-record="${id}" hidden></small></span>
                             <span class="ch-go">${menu.start}</span>
                         </button>`;
                     })
@@ -316,6 +314,14 @@ export function createChallengeUi(container: HTMLElement, callbacks: ChallengeUi
                         <button type="button" class="ch-link" data-exit="1">${menu.exit}</button>
                     </div>`,
                 );
+                // A saved score comes from the browser's storage, so it goes in as
+                // text and never as markup.
+                for (const line of card.querySelectorAll<HTMLElement>("[data-record]")) {
+                    const record = best[line.dataset["record"] as DifficultyId];
+                    if (!record) continue;
+                    line.textContent = menu.best(starText(record.stars), record.score);
+                    line.hidden = false;
+                }
                 onEach("difficulty", (id) => callbacks.onStart(id as DifficultyId));
                 onEach("guide", () => showGuide());
                 onEach("exit", () => callbacks.onExit());
@@ -351,7 +357,8 @@ export function createChallengeUi(container: HTMLElement, callbacks: ChallengeUi
                     .omensOf(next)
                     .map(({ id, icon }) => {
                         const { name, tip } = omenText[id];
-                        return `<p>${pick.omen(`${icon} ${name}`, tip)}</p>`;
+                        const omen = pick.omen(`${icon} ${name}`, tip);
+                        return `<p>${omen}</p>`;
                     })
                     .join("");
                 const offers = challenge.offers
@@ -396,11 +403,13 @@ export function createChallengeUi(container: HTMLElement, callbacks: ChallengeUi
                     [challenge.oraclesMet >= STAR_ORACLES, result.starGoals(STAR_ORACLES, challenge.oraclesMet)],
                     [challenge.averageBalance >= STAR_BALANCE, result.starBalance(STAR_BALANCE * 100, share)],
                 ].map(([met, line]) => `<li class="${met ? "met" : "missed"}">★ ${line}</li>`);
+                const stars = won ? `<div class="ch-stars">${starText(challenge.stars)}</div>` : "";
+                const goalList = won ? `<ul class="ch-goals">${goals.join("")}</ul>` : "";
                 openSheet(
                     `<h2>${headline}</h2>`,
-                    `${won ? `<div class="ch-stars">${starText(challenge.stars)}</div>` : ""}
+                    `${stars}
                     ${why}
-                    ${won ? `<ul class="ch-goals">${goals.join("")}</ul>` : ""}
+                    ${goalList}
                     <p class="ch-score"><b>${challenge.score}</b> ${result.score}${isBest ? result.newBest : ""}</p>
                     <button type="button" class="ch-primary" data-again="1">${result.again}</button>
                     <button type="button" class="ch-link" data-menu="1">${result.menu}</button>`,
