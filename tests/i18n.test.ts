@@ -38,6 +38,19 @@ describe.each(LANGUAGES.map((language) => [language.code, language] as const))("
         expect(language.help.goal).toContain(`+${ORACLE_MANA}`);
     });
 
+    it("keeps what goes on a tile or a button short enough for a phone", () => {
+        // A wide character takes the room of two narrow ones.
+        const width = (text: string): number => [...text].reduce((sum, char) => sum + (char > "\u2e7f" ? 2 : 1), 0);
+        const { powers, scenes, boons, options, guide } = language.challenge;
+        for (const { name, hint } of Object.values(powers)) {
+            expect(width(name), name).toBeLessThanOrEqual(9);
+            expect(width(hint), hint).toBeLessThanOrEqual(28);
+        }
+        for (const { asks } of Object.values(scenes)) expect(width(asks), asks).toBeLessThanOrEqual(44);
+        for (const { desc } of Object.values(boons)) expect(width(desc), desc).toBeLessThanOrEqual(40);
+        for (const text of [options.heading, guide.heading]) expect(width(text), text).toBeLessThanOrEqual(20);
+    });
+
     it("uses only characters that a phone has a glyph for", () => {
         // CJK outside the basic plane shows as an empty box on many phones.
         expect([...all.values()].join("")).not.toMatch(/[\u{20000}-\u{3FFFF}]/u);
