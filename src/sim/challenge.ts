@@ -10,7 +10,8 @@
  *
  * Everything in this file is pure simulation with no rendering, so a scripted
  * player can run whole games headlessly. That is how the difficulty was set;
- * see tests/challenge.test.ts.
+ * see tests/challenge.test.ts. Nor does it hold any words the player reads:
+ * those are looked up by id in src/i18n.
  */
 import type { Brain } from "./brain";
 import type { Entity } from "./entity";
@@ -28,7 +29,7 @@ export const SEASON_COUNT = 8;
 export const CHALLENGE_TICKS_PER_SECOND = 14;
 /** A year starts in autumn because that is where the plant cycle starts: down
  * into the winter trough first, then up through spring. */
-export const SEASON_NAMES = ["秋", "冬", "春", "夏"] as const;
+export const SEASONS_IN_YEAR = 4;
 
 /** Populations that count as "in balance": power refills faster inside them. */
 export const BALANCE_BAND: Record<SpeciesKind, readonly [number, number]> = {
@@ -46,18 +47,16 @@ export type PowerId = "rain" | "sanctuary" | "offering" | "lightning";
 
 export interface Power {
     id: PowerId;
-    name: string;
     icon: string;
     cost: number;
     radius: number;
-    hint: string;
 }
 
 export const POWERS: Record<PowerId, Power> = {
-    rain: { id: "rain", name: "甘霖", icon: "🌧️", cost: 3, radius: 11, hint: "圈內長出青草，也能澆熄野火" },
-    sanctuary: { id: "sanctuary", name: "聖域", icon: "🛡️", cost: 3, radius: 13, hint: "肉食進不來，圈內不受災害" },
-    offering: { id: "offering", name: "祭肉", icon: "🍖", cost: 3, radius: 9, hint: "落下鮮肉，餵飽附近的肉食" },
-    lightning: { id: "lightning", name: "天雷", icon: "⚡", cost: 4, radius: 7, hint: "擊倒圈內所有動物，不分敵我" },
+    rain: { id: "rain", icon: "🌧️", cost: 3, radius: 11 },
+    sanctuary: { id: "sanctuary", icon: "🛡️", cost: 3, radius: 13 },
+    offering: { id: "offering", icon: "🍖", cost: 3, radius: 9 },
+    lightning: { id: "lightning", icon: "⚡", cost: 4, radius: 7 },
 };
 export const POWER_IDS = Object.keys(POWERS) as PowerId[];
 
@@ -74,21 +73,17 @@ export type OmenId = "calm" | "drought" | "plague" | "wildfire" | "cold" | "inva
 
 export interface Omen {
     id: OmenId;
-    name: string;
     icon: string;
-    desc: string;
-    /** What a player who has never met it could do about it. */
-    tip: string;
 }
 
 export const OMENS: Record<OmenId, Omen> = {
-    calm: { id: "calm", name: "風調雨順", icon: "🌤️", desc: "沒有災害", tip: "趁現在觀察牠們聚在哪裡" },
-    drought: { id: "drought", name: "大旱", icon: "🏜️", desc: "青草幾乎停止生長", tip: "留神力給甘霖" },
-    plague: { id: "plague", name: "瘟疫", icon: "🦠", desc: "草食擠在一起就會染病倒下", tip: "用聖域罩住最擠的那群" },
-    wildfire: { id: "wildfire", name: "野火", icon: "🔥", desc: "火圈擴大，燒光青草與動物", tip: "把甘霖下在火上" },
-    cold: { id: "cold", name: "寒流", icon: "❄️", desc: "所有動物加倍消耗體力", tip: "草食靠甘霖，肉食靠祭肉" },
-    invasion: { id: "invasion", name: "獸潮", icon: "🐺", desc: "一群飢餓的外來肉食闖入", tip: "天雷打散牠們，或用聖域護住草食" },
-    bounty: { id: "bounty", name: "豐年", icon: "🌾", desc: "青草瘋長，草食會暴增", tip: "小心草食太多，之後把草吃光" },
+    calm: { id: "calm", icon: "🌤️" },
+    drought: { id: "drought", icon: "🏜️" },
+    plague: { id: "plague", icon: "🦠" },
+    wildfire: { id: "wildfire", icon: "🔥" },
+    cold: { id: "cold", icon: "❄️" },
+    invasion: { id: "invasion", icon: "🐺" },
+    bounty: { id: "bounty", icon: "🌾" },
 };
 
 const DISASTERS: readonly OmenId[] = ["drought", "plague", "wildfire", "cold", "invasion", "bounty"];
@@ -97,46 +92,42 @@ const DISASTERS: readonly OmenId[] = ["drought", "plague", "wildfire", "cold", "
 // Oracles (an optional goal each season)
 // ---------------------------------------------------------------------------
 
+export type GoalId =
+    | "herdAtLeast"
+    | "herdAtMost"
+    | "huntersAtLeast"
+    | "huntersAtMost"
+    | "grassAtLeast"
+    | "manaAtLeast"
+    | "balanceAtLeast";
+
 export interface Oracle {
-    text: string;
+    id: GoalId;
+    target: number;
+    /** Where it stands now, in the same unit as the target. */
+    value(challenge: Challenge): number;
     /** Checked once, when the season ends. */
     met(challenge: Challenge): boolean;
-    /** Live progress, e.g. "42 / 50". */
-    progress(challenge: Challenge): string;
 }
 
-function atLeast(what: string, target: number, read: (challenge: Challenge) => number): Oracle {
-    return {
-        text: `季末${what}至少 ${target}`,
-        met: (challenge) => read(challenge) >= target,
-        progress: (challenge) => `${Math.floor(read(challenge))} / ${target}`,
-    };
-}
-
-function atMost(what: string, target: number, read: (challenge: Challenge) => number): Oracle {
-    return {
-        text: `季末${what}不超過 ${target}`,
-        met: (challenge) => read(challenge) <= target,
-        progress: (challenge) => `${Math.floor(read(challenge))} / ${target}`,
-    };
+function goal(id: GoalId, target: number, value: (challenge: Challenge) => number): Oracle {
+    const met = id.endsWith("AtMost")
+        ? (challenge: Challenge): boolean => value(challenge) <= target
+        : (challenge: Challenge): boolean => value(challenge) >= target;
+    return { id, target, value, met };
 }
 
 const herbivores = (challenge: Challenge): number => challenge.population("herbivore");
 const carnivores = (challenge: Challenge): number => challenge.population("carnivore");
-const balance = (challenge: Challenge): number => challenge.seasonBalance * 100;
 
 const ORACLES: ReadonlyArray<(goals: OracleGoals) => Oracle> = [
-    (goals) => atLeast("草食", goals.herdAtLeast, herbivores),
-    () => atLeast("肉食", 10, carnivores),
-    () => atMost("肉食", 12, carnivores),
-    (goals) => atMost("草食", goals.herdAtMost, herbivores),
-    (goals) => atLeast("青草", goals.grassAtLeast, (challenge) => challenge.world.plants.length),
-    () => atLeast("神力", 6, (challenge) => challenge.mana),
-    () => ({
-        text: "本季平衡達 70%",
-        met: (challenge) => balance(challenge) >= 70,
-        progress: (challenge) => `${Math.floor(balance(challenge))}% / 70%`,
-    }),
+    (goals) => goal("herdAtLeast", goals.herdAtLeast, herbivores),
+    () => goal("huntersAtLeast", 10, carnivores),
+    () => goal("huntersAtMost", 12, carnivores),
+    (goals) => goal("herdAtMost", goals.herdAtMost, herbivores),
+    (goals) => goal("grassAtLeast", goals.grassAtLeast, (challenge) => challenge.world.plants.length),
+    () => goal("manaAtLeast", 6, (challenge) => challenge.mana),
+    () => goal("balanceAtLeast", 70, (challenge) => challenge.seasonBalance * 100),
 ];
 
 // ---------------------------------------------------------------------------
@@ -160,39 +151,25 @@ export type BoonId =
 
 export interface Boon {
     id: BoonId;
-    name: string;
     icon: string;
-    desc: string;
     /** Whether it can be offered again after being taken. */
     repeatable: boolean;
 }
 
 export const BOONS: Record<BoonId, Boon> = {
-    heavyRain: { id: "heavyRain", name: "豪雨", icon: "🌧️", desc: "甘霖多長 8 叢草", repeatable: true },
-    longSanctuary: { id: "longSanctuary", name: "長明聖域", icon: "🛡️", desc: "聖域延長 60%", repeatable: false },
-    feast: { id: "feast", name: "盛宴", icon: "🍖", desc: "祭肉多落下 2 塊", repeatable: true },
-    thriftyBolt: { id: "thriftyBolt", name: "順手天雷", icon: "⚡", desc: "天雷只要 2 點神力", repeatable: false },
-    wellspring: { id: "wellspring", name: "神泉", icon: "💧", desc: "神力恢復加快 25%", repeatable: true },
-    vessel: { id: "vessel", name: "神器", icon: "🏺", desc: "神力上限 +4，並立刻補滿", repeatable: true },
-    fertile: { id: "fertile", name: "沃土", icon: "🌱", desc: "青草生長永久加快 20%", repeatable: true },
-    newHerd: { id: "newHerd", name: "遠方獸群", icon: "🦌", desc: "立刻加入 14 隻草食", repeatable: true },
-    newPack: { id: "newPack", name: "流浪掠食者", icon: "🐾", desc: "立刻加入 4 隻肉食", repeatable: true },
-    thickCoat: { id: "thickCoat", name: "耐寒厚毛", icon: "🧶", desc: "草食體力消耗減少 25%", repeatable: false },
-    leanHunter: { id: "leanHunter", name: "精瘦獵手", icon: "🏃", desc: "肉食體力消耗減少 20%", repeatable: false },
-    sageHerbivore: {
-        id: "sageHerbivore",
-        name: "智者傳承・草食",
-        icon: "🧠",
-        desc: "最會覓食的草食，把腦教給所有同伴",
-        repeatable: false,
-    },
-    sageCarnivore: {
-        id: "sageCarnivore",
-        name: "智者傳承・肉食",
-        icon: "🧠",
-        desc: "最會狩獵的肉食，把腦教給所有同伴",
-        repeatable: false,
-    },
+    heavyRain: { id: "heavyRain", icon: "🌧️", repeatable: true },
+    longSanctuary: { id: "longSanctuary", icon: "🛡️", repeatable: false },
+    feast: { id: "feast", icon: "🍖", repeatable: true },
+    thriftyBolt: { id: "thriftyBolt", icon: "⚡", repeatable: false },
+    wellspring: { id: "wellspring", icon: "💧", repeatable: true },
+    vessel: { id: "vessel", icon: "🏺", repeatable: true },
+    fertile: { id: "fertile", icon: "🌱", repeatable: true },
+    newHerd: { id: "newHerd", icon: "🦌", repeatable: true },
+    newPack: { id: "newPack", icon: "🐾", repeatable: true },
+    thickCoat: { id: "thickCoat", icon: "🧶", repeatable: false },
+    leanHunter: { id: "leanHunter", icon: "🏃", repeatable: false },
+    sageHerbivore: { id: "sageHerbivore", icon: "🧠", repeatable: false },
+    sageCarnivore: { id: "sageCarnivore", icon: "🧠", repeatable: false },
 };
 
 // ---------------------------------------------------------------------------
@@ -210,10 +187,6 @@ export interface OracleGoals {
 
 export interface Difficulty {
     id: DifficultyId;
-    name: string;
-    label: string;
-    /** What this scene asks of the player, in one line for the menu. */
-    asks: string;
     rule: SceneRuleId;
     era: EraConfig;
     herbivoreCount: number;
@@ -251,7 +224,7 @@ function volatile(era: EraConfig, regrowPerTick: number): EraConfig {
             regrowPerTick,
             energy: 18,
             maxPlants: 220,
-            seasonLength: SEASON_TICKS * SEASON_NAMES.length,
+            seasonLength: SEASON_TICKS * SEASONS_IN_YEAR,
             seasonDepth: 0.6,
         },
     };
@@ -260,9 +233,6 @@ function volatile(era: EraConfig, regrowPerTick: number): EraConfig {
 export const DIFFICULTIES: Record<DifficultyId, Difficulty> = {
     grassland: {
         id: "grassland",
-        name: "草原",
-        label: "入門",
-        asks: "控制數量：兩種動物都要剛好",
         rule: "balance",
         era: volatile(grasslandEra, 0.6),
         herbivoreCount: 40,
@@ -274,9 +244,6 @@ export const DIFFICULTIES: Record<DifficultyId, Difficulty> = {
     },
     ice: {
         id: "ice",
-        name: "冰河",
-        label: "進階",
-        asks: "算時間：每季一場暴風雪，只有聖域擋得住",
         rule: "blizzard",
         era: volatile(iceAgeEra, 0.62),
         herbivoreCount: 40,
@@ -288,9 +255,6 @@ export const DIFFICULTIES: Record<DifficultyId, Difficulty> = {
     },
     desert: {
         id: "desert",
-        name: "沙漠",
-        label: "困難",
-        asks: "選地方：草只長在下過雨的地方，用過的地會乾裂",
         rule: "springs",
         era: volatile(desertEra, 0.06),
         herbivoreCount: 34,
@@ -343,7 +307,6 @@ export interface Cue {
 export interface SeasonResult {
     season: number;
     oracleMet: boolean;
-    oracleText: string;
     /** Share of the season both species spent in the balance band, 0..1. */
     balance: number;
     score: number;
@@ -357,11 +320,15 @@ export interface ChallengeOptions {
     founderGenomes?: { herbivore?: Brain; carnivore?: Brain };
 }
 
+/** What the second and third star ask for. */
+export const STAR_ORACLES = 5;
+export const STAR_BALANCE = 0.65;
+
 const START_MANA = 6;
 const BASE_MAX_MANA = 10;
 /** Power refills this much faster while both species are in the band. */
 const BALANCE_MANA_BONUS = 1.6;
-const ORACLE_MANA = 3;
+export const ORACLE_MANA = 3;
 const FIRE_MAX_RADIUS = 17;
 const FIRE_TICKS = 260;
 const PLAGUE_INTERVAL = 42;
@@ -471,11 +438,6 @@ export class Challenge {
         return (this.omens[season] ?? []).map((id) => OMENS[id]);
     }
 
-    seasonName(season = this.season): string {
-        const year = Math.floor(season / SEASON_NAMES.length) === 0 ? "第一年" : "第二年";
-        return `${year}・${SEASON_NAMES[season % SEASON_NAMES.length]}`;
-    }
-
     costOf(power: PowerId): number {
         return power === "lightning" ? this.lightningCost : POWERS[power].cost;
     }
@@ -506,7 +468,7 @@ export class Challenge {
     /** One star for winning, one for the oracles, one for keeping balance. */
     get stars(): number {
         if (this.phase !== "won") return 0;
-        return 1 + (this.oraclesMet >= 5 ? 1 : 0) + (this.averageBalance >= 0.65 ? 1 : 0);
+        return 1 + (this.oraclesMet >= STAR_ORACLES ? 1 : 0) + (this.averageBalance >= STAR_BALANCE ? 1 : 0);
     }
 
     // ---- playing ----------------------------------------------------------
@@ -602,7 +564,6 @@ export class Challenge {
         this.results.push({
             season: this.season,
             oracleMet,
-            oracleText: this.oracle.text,
             balance: balanceShare,
             score: 100 + Math.round(balanceShare * 100) + (oracleMet ? 100 : 0),
         });
@@ -815,7 +776,7 @@ export class Challenge {
 
     /** Year two hits harder than year one. */
     private get severity(): number {
-        return this.difficulty.severity * (this.season >= SEASON_NAMES.length ? 1.25 : 1);
+        return this.difficulty.severity * (this.season >= SEASONS_IN_YEAR ? 1.25 : 1);
     }
 
     /** What the scene rules may see of this run, always as it is right now. */
