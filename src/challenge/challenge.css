@@ -419,6 +419,11 @@
     color: #bcd0c1;
 }
 
+#challenge .ch-choice .ch-record {
+    font-size: 13px;
+    color: #94aa9a;
+}
+
 #challenge .ch-choice-icon {
     flex: none;
     width: 34px;
@@ -429,8 +434,14 @@
     border-radius: 50%;
 }
 
+#challenge .ch-choice span {
+    min-width: 0;
+}
+
 #challenge .ch-go {
+    flex: none;
     margin-left: auto;
+    white-space: nowrap;
     font-weight: 700;
     color: #9ff0b4;
 }

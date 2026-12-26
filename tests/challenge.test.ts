@@ -7,7 +7,9 @@ import {
     SEASON_COUNT,
     SEASON_TICKS,
     type BoonId,
+    type DifficultyId,
     type OmenId,
+    type PowerId,
 } from "../src/sim/challenge";
 import { SPECIES } from "../src/sim/species";
 import { advise, causeSummary } from "../src/challenge/advice";
@@ -217,8 +219,10 @@ describe("challenge seasons and boons", () => {
 
 describe("challenge difficulty", () => {
     /** Reacts to the advice line a few times a season, like a careful player. */
-    function play(seed: number, careful: boolean): Challenge {
-        const game = new Challenge({ seed });
+    function play(seed: number, careful: boolean, difficulty: DifficultyId = "grassland", without?: PowerId): Challenge {
+        const game = new Challenge({ seed, difficulty });
+        const cast = game.cast.bind(game);
+        game.cast = (power, x, y) => (power === without ? "noMana" : cast(power, x, y));
         while (game.phase === "playing" || game.phase === "choosing") {
             if (game.phase === "choosing") {
                 const rescue = game.offers.find((boon) => boon.id === "newPack" || boon.id === "newHerd");
@@ -235,7 +239,18 @@ describe("challenge difficulty", () => {
         const hunters = living(game, "carnivore");
         const herd = living(game, "herbivore");
         const [fire] = game.fires;
-        if (fire) {
+        const storm = game.blizzards?.storm;
+        const open = herd.filter((grazer) => !game.zones.some((zone) => near(grazer, zone.x, zone.y, zone.radius)));
+        const [x, y] = crowd(open.length > 0 ? open : herd);
+        if (storm && storm.warning > 0 && storm.warning <= 70 && open.length > 0) {
+            game.cast("sanctuary", x, y);
+            return;
+        }
+        // Between storms, power is saved up for the next one.
+        if (game.blizzards && game.season > 0 && game.seasonTick > 60 && game.seasonTick < 250 && game.mana < 7) return;
+        if (game.springs && game.springs.wet.length < 2) {
+            game.cast("rain", ...freshGround(game, x, y));
+        } else if (fire) {
             game.cast("rain", fire.x, fire.y);
         } else if (hunters.length <= 6) {
             const hungriest = hunters.reduce((a, b) => (a.energy <= b.energy ? a : b));
@@ -247,6 +262,43 @@ describe("challenge difficulty", () => {
         }
     }
 
+    function near(animal: { pos: { x: number; y: number } }, x: number, y: number, radius: number): boolean {
+        return Math.hypot(animal.pos.x - x, animal.pos.y - y) <= radius;
+    }
+
+    /** The animal with the most company, i.e. the middle of the herd. */
+    function crowd(animals: ReturnType<typeof living>): [number, number] {
+        const company = (x: number, y: number): number => animals.filter((animal) => near(animal, x, y, 12)).length;
+        const [first] = animals;
+        const middle = animals.reduce((a, b) => (company(a.pos.x, a.pos.y) >= company(b.pos.x, b.pos.y) ? a : b), first);
+        return [middle.pos.x, middle.pos.y];
+    }
+
+    /** The nearest spot to rain on that is neither wet nor cracked already. */
+    function freshGround(game: Challenge, x: number, y: number): [number, number] {
+        const used = [...(game.springs?.wet ?? []), ...(game.springs?.cracked ?? [])];
+        for (let reach = 0; reach < 40; reach += 4) {
+            for (let turn = 0; turn < 8; turn++) {
+                const spot = { x: x + Math.cos(turn * 0.785) * reach, y: y + Math.sin(turn * 0.785) * reach };
+                if (spot.x < 8 || spot.y < 8 || spot.x > 72 || spot.y > 72) continue;
+                if (used.every((ground) => Math.hypot(ground.x - spot.x, ground.y - spot.y) > 15)) return [spot.x, spot.y];
+            }
+        }
+        return [x, y];
+    }
+
+    it.each([
+        ["ice", "sanctuary"],
+        ["desert", "rain"],
+    ] as const)("makes %s about its own power: without %s it is nearly hopeless", (difficulty, power) => {
+        const seeds = [1, 2, 3, 4, 5, 6, 7, 8].map((n) => n * 6151);
+        const wins = (without?: PowerId): number =>
+            seeds.filter((seed) => play(seed, true, difficulty, without).phase === "won").length;
+        const without = wins(power);
+        expect(without).toBeLessThanOrEqual(2);
+        expect(wins()).toBeGreaterThanOrEqual(without + 3);
+    }, 240_000);
+
     it("rewards playing: a careful player wins far more often than an idle one", () => {
         const seeds = [1, 2, 3, 4, 5, 6, 7, 8].map((n) => n * 7919);
         const wins = (careful: boolean): number => seeds.filter((seed) => play(seed, careful).phase === "won").length;
@@ -254,7 +306,7 @@ describe("challenge difficulty", () => {
         const careful = wins(true);
         expect(idle).toBeLessThanOrEqual(4);
         expect(careful).toBeGreaterThanOrEqual(idle + 3);
-    });
+    }, 240_000);
 });
 
 describe("challenge words and records", () => {

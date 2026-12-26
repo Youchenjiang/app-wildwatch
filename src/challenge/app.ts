@@ -16,7 +16,9 @@ import {
     CHALLENGE_SIZE,
     CHALLENGE_TICKS_PER_SECOND,
     Challenge,
+    ENDANGERED,
     POWERS,
+    type Cue,
     type DifficultyId,
     type PowerId,
 } from "../sim/challenge";
@@ -24,6 +26,7 @@ import type { Entity } from "../sim/entity";
 import type { World } from "../sim/world";
 import { AIM_COLORS, ChallengeEffects } from "./effects";
 import { saveBest } from "./records";
+import { createSoundBoard } from "./sound";
 import { createChallengeUi } from "./ui";
 
 /** Animals are drawn larger than life so a phone-sized map stays readable. */
@@ -54,6 +57,9 @@ export function openChallenge(container: HTMLElement, onExit: () => void): Chall
     let frameId = 0;
     let sheetPhase: "menu" | "none" | "pick" | "result" = "menu";
     let warnedOmen = false;
+    /** Whether a species was already nearly gone, so the alarm sounds once. */
+    let alarmed = false;
+    const sounds = createSoundBoard();
     const startedAt = performance.now();
     /** Where each animal stood a tick ago; the screen draws the way between. */
     const previous = new Map<number, { x: number; y: number }>();
@@ -65,9 +71,11 @@ export function openChallenge(container: HTMLElement, onExit: () => void): Chall
             ui.hideSheet();
             sheetPhase = "none";
             warnedOmen = false;
+            sounds.play("boon");
         },
         onPower: (id) => {
             armed = id;
+            sounds.play("select");
             ui.toast(`${POWERS[id].name}：${POWERS[id].hint}`);
         },
         onPauseToggle: () => {
@@ -75,6 +83,11 @@ export function openChallenge(container: HTMLElement, onExit: () => void): Chall
         },
         onSpeedToggle: () => {
             fast = !fast;
+        },
+        onSoundToggle: () => {
+            sounds.setMuted(!sounds.muted);
+            sounds.play("select");
+            ui.toast(sounds.muted ? "音效關" : "音效開");
         },
         onMenu: () => openMenu(),
         onExit: () => {
@@ -109,7 +122,9 @@ export function openChallenge(container: HTMLElement, onExit: () => void): Chall
         armed = "rain";
         sheetPhase = "none";
         warnedOmen = false;
+        alarmed = false;
         ui.hideSheet();
+        sounds.play("season");
         fit();
     }
 
@@ -183,6 +198,7 @@ export function openChallenge(container: HTMLElement, onExit: () => void): Chall
         if (!spot) return;
         if (challenge.cast(armed, spot.x, spot.y) === "noMana") {
             ui.refuse(armed);
+            sounds.play("refuse");
             ui.toast(`神力不夠，${POWERS[armed].name}要 ${challenge.costOf(armed)} 點`);
         }
     });
@@ -202,12 +218,20 @@ export function openChallenge(container: HTMLElement, onExit: () => void): Chall
         } else if (event.code === "Space") {
             event.preventDefault();
             paused = !paused;
+        } else if (event.code === "KeyM") {
+            sounds.setMuted(!sounds.muted);
         }
     };
     const onHide = (): void => {
+        if (!document.hidden) return;
         // Coming back to a phone that rang should not mean a dead ecosystem.
-        if (document.hidden && started) paused = true;
+        if (started) paused = true;
+        sounds.suspend();
     };
+    // Every touch, not just the first: a phone can take audio away again after
+    // a call, and only the next touch may bring it back.
+    for (const type of ["pointerdown", "click"]) ui.root.addEventListener(type, sounds.unlock, { capture: true });
+    window.addEventListener("keydown", sounds.unlock);
     window.addEventListener("keydown", onKey);
     window.addEventListener("resize", fit);
     document.addEventListener("visibilitychange", onHide);
@@ -231,14 +255,40 @@ export function openChallenge(container: HTMLElement, onExit: () => void): Chall
         }
     }
 
+    /** Say what a cue means where the picture alone would not tell. */
+    function announce(cue: Cue): void {
+        sounds.play(cue.kind);
+        if (cue.kind === "stormSoon") ui.toast("❄️ 暴風雪要來了，用聖域罩住草食");
+        else if (cue.kind === "stormOver") {
+            const saved = challenge.blizzards?.shielded.size ?? 0;
+            ui.toast(saved > 0 ? `暴風雪過去了，聖域護住 ${saved} 隻草食` : "暴風雪過去了");
+        } else if (cue.kind === "springDry") ui.toast("水窪乾了，這塊地暫時長不出草");
+    }
+
+    function sayDanger(): void {
+        const within = (slack: number): boolean =>
+            (["herbivore", "carnivore"] as const).some((kind) => challenge.population(kind) <= ENDANGERED[kind] + slack);
+        if (within(0) && !alarmed) {
+            alarmed = true;
+            sounds.play("danger");
+        } else if (!within(2)) {
+            // Only once clear of the line, or one birth and one death around
+            // it would ring the alarm over and over.
+            alarmed = false;
+        }
+    }
+
     function react(): void {
+        if (started && challenge.phase === "playing") sayDanger();
         if (challenge.phase === "choosing" && sheetPhase === "none") {
             sheetPhase = "pick";
+            sounds.play("season");
             aiming = false;
             effects.hideAim();
             ui.showPick(challenge);
         } else if ((challenge.phase === "won" || challenge.phase === "lost") && sheetPhase === "none") {
             sheetPhase = "result";
+            sounds.play(challenge.phase === "won" ? "win" : "lose");
             const isBest =
                 challenge.phase === "won" &&
                 saveBest(challenge.difficulty.id, { score: challenge.score, stars: challenge.stars });
@@ -277,7 +327,10 @@ export function openChallenge(container: HTMLElement, onExit: () => void): Chall
             carrions: world.carrions,
         };
         pool.sync(view as unknown as World, null, seconds);
-        for (const cue of challenge.drainCues()) effects.play(cue, seconds);
+        for (const cue of challenge.drainCues()) {
+            effects.play(cue, seconds);
+            announce(cue);
+        }
         effects.sync(
             challenge,
             drawn.map((animal) => ({ kind: animal.species.kind, x: animal.pos.x, y: animal.pos.y })),
@@ -285,7 +338,7 @@ export function openChallenge(container: HTMLElement, onExit: () => void): Chall
         );
         ctx.atmosphere.syncSeason(world.seasonAbundance);
         ctx.renderer.render(ctx.scene, ctx.camera);
-        ui.update(challenge, { armed, paused, fast });
+        ui.update(challenge, { armed, paused, fast, muted: sounds.muted });
     }
 
     function frame(now: number): void {
@@ -300,6 +353,8 @@ export function openChallenge(container: HTMLElement, onExit: () => void): Chall
         window.removeEventListener("keydown", onKey);
         window.removeEventListener("resize", fit);
         document.removeEventListener("visibilitychange", onHide);
+        window.removeEventListener("keydown", sounds.unlock);
+        sounds.dispose();
         effects.reset();
         pool.reset();
         ctx.renderer.dispose();
@@ -307,7 +362,7 @@ export function openChallenge(container: HTMLElement, onExit: () => void): Chall
     }
 
     ui.showMenu(difficulty);
-    ui.update(challenge, { armed, paused, fast });
+    ui.update(challenge, { armed, paused, fast, muted: sounds.muted });
     fit();
     frameId = requestAnimationFrame(frame);
     // For the console and outside drivers, like window.__obs in main.ts.

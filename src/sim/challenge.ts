@@ -15,8 +15,9 @@
 import type { Brain } from "./brain";
 import type { Entity } from "./entity";
 import { desertEra, grasslandEra, iceAgeEra, overlaySpecies, type EraConfig } from "./era";
+import { Blizzards, Springs, type SceneHost, type SceneRuleId } from "./challenge-scenes";
 import { mulberry32, pick, randInt, randRange, type RNG } from "./rng";
-import { DEFAULT_BRAIN_SPEC, World } from "./world";
+import { DEFAULT_BRAIN_SPEC, World, seasonalRegrowMultiplier } from "./world";
 import type { SpeciesKind } from "./types";
 
 /** Side of the square world. Smaller than an observed run so it fits a phone. */
@@ -124,12 +125,12 @@ const herbivores = (challenge: Challenge): number => challenge.population("herbi
 const carnivores = (challenge: Challenge): number => challenge.population("carnivore");
 const balance = (challenge: Challenge): number => challenge.seasonBalance * 100;
 
-const ORACLES: ReadonlyArray<() => Oracle> = [
-    () => atLeast("草食", 55, herbivores),
+const ORACLES: ReadonlyArray<(goals: OracleGoals) => Oracle> = [
+    (goals) => atLeast("草食", goals.herdAtLeast, herbivores),
     () => atLeast("肉食", 10, carnivores),
     () => atMost("肉食", 12, carnivores),
-    () => atMost("草食", 60, herbivores),
-    () => atLeast("青草", 45, (challenge) => challenge.world.plants.length),
+    (goals) => atMost("草食", goals.herdAtMost, herbivores),
+    (goals) => atLeast("青草", goals.grassAtLeast, (challenge) => challenge.world.plants.length),
     () => atLeast("神力", 6, (challenge) => challenge.mana),
     () => ({
         text: "本季平衡達 70%",
@@ -200,10 +201,20 @@ export const BOONS: Record<BoonId, Boon> = {
 
 export type DifficultyId = "grassland" | "ice" | "desert";
 
+/** Oracle targets that depend on how much the scene can feed. */
+export interface OracleGoals {
+    herdAtLeast: number;
+    herdAtMost: number;
+    grassAtLeast: number;
+}
+
 export interface Difficulty {
     id: DifficultyId;
     name: string;
     label: string;
+    /** What this scene asks of the player, in one line for the menu. */
+    asks: string;
+    rule: SceneRuleId;
     era: EraConfig;
     herbivoreCount: number;
     carnivoreCount: number;
@@ -213,6 +224,7 @@ export interface Difficulty {
     refugeFloor: number;
     /** Ticks for one point of power outside the balance band. */
     manaTicks: number;
+    goals: OracleGoals;
 }
 
 /**
@@ -250,34 +262,43 @@ export const DIFFICULTIES: Record<DifficultyId, Difficulty> = {
         id: "grassland",
         name: "草原",
         label: "入門",
+        asks: "控制數量：兩種動物都要剛好",
+        rule: "balance",
         era: volatile(grasslandEra, 0.6),
         herbivoreCount: 40,
         carnivoreCount: 7,
         severity: 1.6,
         refugeFloor: 0.25,
         manaTicks: 28,
+        goals: { herdAtLeast: 55, herdAtMost: 60, grassAtLeast: 45 },
     },
     ice: {
         id: "ice",
         name: "冰河",
         label: "進階",
-        era: volatile(iceAgeEra, 0.54),
-        herbivoreCount: 36,
-        carnivoreCount: 6,
-        severity: 1.8,
-        refugeFloor: 0.28,
-        manaTicks: 29,
+        asks: "算時間：每季一場暴風雪，只有聖域擋得住",
+        rule: "blizzard",
+        era: volatile(iceAgeEra, 0.62),
+        herbivoreCount: 40,
+        carnivoreCount: 7,
+        severity: 1.3,
+        refugeFloor: 0.15,
+        manaTicks: 20,
+        goals: { herdAtLeast: 40, herdAtMost: 40, grassAtLeast: 45 },
     },
     desert: {
         id: "desert",
         name: "沙漠",
         label: "困難",
-        era: volatile(desertEra, 0.48),
+        asks: "選地方：草只長在下過雨的地方，用過的地會乾裂",
+        rule: "springs",
+        era: volatile(desertEra, 0.06),
         herbivoreCount: 34,
         carnivoreCount: 6,
-        severity: 2,
-        refugeFloor: 0.28,
+        severity: 1.6,
+        refugeFloor: 0.25,
         manaTicks: 30,
+        goals: { herdAtLeast: 40, herdAtMost: 40, grassAtLeast: 30 },
     },
 };
 
@@ -304,7 +325,16 @@ export interface Fire {
 
 /** Something the screen should show once. Drained by the renderer. */
 export interface Cue {
-    kind: PowerId | "plague" | "fireStart" | "fireOut" | "arrival";
+    kind:
+        | PowerId
+        | "plague"
+        | "fireStart"
+        | "fireOut"
+        | "arrival"
+        | "stormSoon"
+        | "storm"
+        | "stormOver"
+        | "springDry";
     x: number;
     y: number;
     radius: number;
@@ -358,11 +388,15 @@ export class Challenge {
     readonly taken: BoonId[] = [];
     readonly results: SeasonResult[] = [];
     readonly cues: Cue[] = [];
+    /** The scene's own rule: at most one of these is set. */
+    readonly blizzards: Blizzards | null;
+    readonly springs: Springs | null;
 
     /** Omens for every season, rolled at the start so they can be foretold. */
     private readonly omens: OmenId[][];
     private readonly deck: RNG;
     private readonly rng: RNG;
+    private readonly sceneHost: SceneHost;
     private readonly baseRegrow: number;
     private balancedTicks = 0;
     private lastOracle = -1;
@@ -414,6 +448,10 @@ export class Challenge {
             juvenileDuration: 120,
         });
         this.world.recordIntervention("challenge");
+        const { rule } = this.difficulty;
+        this.blizzards = rule === "blizzard" ? new Blizzards() : null;
+        this.springs = rule === "springs" ? new Springs() : null;
+        this.sceneHost = this.hostScene();
         this.omens = this.rollOmens();
         this.oracle = this.rollOracle();
     }
@@ -479,6 +517,8 @@ export class Challenge {
         this.applyOmensBeforeTick();
         this.world.tickStep();
         this.applyOmensAfterTick();
+        this.blizzards?.tick(this.sceneHost, this.season, this.seasonTick);
+        this.springs?.tick(this.sceneHost);
         this.tickZones();
         this.tickFires();
 
@@ -588,7 +628,7 @@ export class Challenge {
         let index = randInt(this.deck, 0, ORACLES.length);
         if (index === this.lastOracle) index = (index + 1) % ORACLES.length;
         this.lastOracle = index;
-        return ORACLES[index]();
+        return ORACLES[index](this.difficulty.goals);
     }
 
     private rollOffers(): Boon[] {
@@ -714,8 +754,9 @@ export class Challenge {
             const angle = randRange(this.rng, 0, Math.PI * 2);
             const reach = Math.sqrt(this.rng()) * radius;
             const spot = { x: x + Math.cos(angle) * reach, y: y + Math.sin(angle) * reach };
-            this.world.spawnPlantAt(spot.x, spot.y);
+            if (!this.springs?.isCracked(spot)) this.world.spawnPlantAt(spot.x, spot.y);
         }
+        this.springs?.open(x, y, radius);
         const doused = this.fires.filter((fire) => Math.hypot(fire.x - x, fire.y - y) <= radius + fire.radius * 0.5);
         for (const fire of doused) this.cues.push({ kind: "fireOut", x: fire.x, y: fire.y, radius: fire.radius });
         this.fires = this.fires.filter((fire) => !doused.includes(fire));
@@ -777,11 +818,41 @@ export class Challenge {
         return this.difficulty.severity * (this.season >= SEASON_NAMES.length ? 1.25 : 1);
     }
 
+    /** What the scene rules may see of this run, always as it is right now. */
+    private hostScene(): SceneHost {
+        const severity = (): number => this.severity;
+        const growth = (): number => this.growth * this.seasonGrowth;
+        return {
+            world: this.world,
+            rng: this.rng,
+            size: CHALLENGE_SIZE,
+            get severity() {
+                return severity();
+            },
+            get growth() {
+                return growth();
+            },
+            sheltered: (at) => this.sheltered(at),
+            announce: (kind, x, y, radius) => this.cues.push({ kind, x, y, radius }),
+        };
+    }
+
+    /** How fast grass grows against the scene's normal: boons, then the omen. */
+    private get growth(): number {
+        let growth = this.regrowRate;
+        if (this.has("drought")) growth *= 0.25 / this.severity;
+        if (this.has("bounty")) growth *= 2;
+        return growth;
+    }
+
+    /** The plant cycle's own multiplier, the one World applies to its grass. */
+    private get seasonGrowth(): number {
+        const { seasonLength = 0, seasonDepth = 0.5 } = this.difficulty.era.plants;
+        return seasonalRegrowMultiplier(this.world.tick, seasonLength, seasonDepth);
+    }
+
     private applyOmensBeforeTick(): void {
-        let regrow = this.baseRegrow * this.regrowRate;
-        if (this.has("drought")) regrow *= 0.25 / this.severity;
-        if (this.has("bounty")) regrow *= 2;
-        this.world.plantParams.regrowPerTick = regrow;
+        this.world.plantParams.regrowPerTick = this.baseRegrow * this.growth;
     }
 
     private applyOmensAfterTick(): void {
