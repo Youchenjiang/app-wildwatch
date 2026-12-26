@@ -91,13 +91,7 @@ export function openChallenge(container: HTMLElement, onExit: () => void): Chall
             sounds.play("select");
             ui.toast(sounds.muted ? words().challenge.toast.soundOff : words().challenge.toast.soundOn);
         },
-        onOptions: () => {
-            if (sheetPhase !== "none") return;
-            sheetPhase = "options";
-            aiming = false;
-            effects.hideAim();
-            ui.showOptions();
-        },
+        onOptions: () => openOptions(),
         onResume: () => {
             sheetPhase = "none";
             ui.hideSheet();
@@ -227,6 +221,15 @@ export function openChallenge(container: HTMLElement, onExit: () => void): Chall
     canvas.addEventListener("pointerleave", () => {
         if (!aiming) effects.hideAim();
     });
+
+    /** Stop for a moment, dropping a power that was still being aimed. */
+    function openOptions(): void {
+        if (sheetPhase !== "none") return;
+        sheetPhase = "options";
+        aiming = false;
+        effects.hideAim();
+        ui.showOptions();
+    }
 
     const onKey = (event: KeyboardEvent): void => {
         if (!started || event.ctrlKey || event.metaKey || event.altKey) return;
