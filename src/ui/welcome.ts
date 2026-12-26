@@ -73,6 +73,7 @@ export function createWelcome(
     container: HTMLElement,
     onStart: (era: EraConfig | undefined, reproduction: ReproductionMode) => void,
     eras: ReadonlyArray<EraConfig>,
+    onChallenge?: () => void,
 ): Welcome {
     const el = document.createElement("div");
     el.id = "welcome";
@@ -96,13 +97,16 @@ export function createWelcome(
         <button type="button" id="welcome-close" class="welcome-close" title="取消並返回觀察" hidden>✕</button>
         <div class="welcome-icon">🧬</div>
         <div class="welcome-title">演化觀察者</div>
+        <button type="button" id="welcome-challenge">開始挑戰<small>當老天爺，讓兩種動物活過 8 季</small></button>
+        <button type="button" id="welcome-observe" aria-expanded="false">只想觀察，不玩遊戲</button>
+        <div class="welcome-panel">
         <div class="welcome-sub">
             挑選一個場景，觀察<em>草食</em>與<em>肉食</em>物種在封閉世界中的生存競爭。
             <b>點擊個體</b>可查看其狀態與記憶。
             季節循環帶來環境壓力——留意種群的起伏。
         </div>
         <div class="era-picker">
-            <div class="era-picker-label">選擇場景</div>
+            <div class="era-picker-label">或只觀察：選擇場景</div>
             <div class="era-cards">${eraCards}</div>
         </div>
         <div class="era-picker">
@@ -115,6 +119,7 @@ export function createWelcome(
             <button type="button" id="welcome-start">開始觀察</button>
         </div>
         <div class="welcome-keys">空白鍵 暫停 · +/− 速度 · R 重新投放 · Esc 取消</div>
+        </div>
     `;
     container.appendChild(el);
 
@@ -198,6 +203,26 @@ export function createWelcome(
         startButton.addEventListener("click", () => start());
     }
 
+    const challengeButton = el.querySelector<HTMLButtonElement>("#welcome-challenge");
+    if (challengeButton) {
+        challengeButton.hidden = onChallenge === undefined;
+        challengeButton.addEventListener("click", () => {
+            close();
+            onChallenge?.();
+        });
+    }
+
+    /**
+     * On a phone the observer's choices are folded away, so the game is what
+     * the first screen offers. On a wide screen both fit and CSS ignores this.
+     */
+    const observeButton = el.querySelector<HTMLButtonElement>("#welcome-observe");
+    const setObserving = (observing: boolean): void => {
+        el.classList.toggle("observing", observing);
+        observeButton?.setAttribute?.("aria-expanded", String(observing));
+    };
+    observeButton?.addEventListener("click", () => setObserving(!el.classList.contains("observing")));
+
     const closeButton = el.querySelector<HTMLButtonElement>("#welcome-close");
     if (closeButton) {
         closeButton.addEventListener("click", () => close());
@@ -217,6 +242,8 @@ export function createWelcome(
             canDismiss = current.era !== undefined || current.reproduction !== undefined;
             if (closeButton) closeButton.hidden = !canDismiss;
             if (cancelButton) cancelButton.hidden = !canDismiss;
+            // Reopened from a run, the settings are what the player came for.
+            setObserving(canDismiss);
             el.hidden = false;
             open = true;
             // Remove first so a second show() cannot stack listeners.

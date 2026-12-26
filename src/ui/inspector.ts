@@ -56,6 +56,12 @@ export function createInspector(container: HTMLElement): EntityInspector {
     card.id = "inspector";
     card.hidden = true;
     container.appendChild(card);
+    // The card is redrawn every frame, so the close button a finger pressed is
+    // gone by the time it lifts and no click ever happens. The card itself
+    // stays, and hears the press.
+    card.addEventListener("pointerdown", (event) => {
+        if (event.target instanceof Element && event.target.closest("#insp-close")) cardOwner().hide();
+    });
 
     let current: number | null = null;
     let cached: Entity | null = null;

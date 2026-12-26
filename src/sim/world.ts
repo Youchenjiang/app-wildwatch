@@ -253,6 +253,13 @@ export interface WorldConfig {
      * predators are crowded and herbivores are scarce.
      */
     cannibalismThreshold?: number;
+    /**
+     * How often a hunt still lands when prey are too rare to be found by
+     * density alone (default REFUGE_FLOOR). The low default is what lets an
+     * observed run recover from almost any crash; challenge mode raises it so
+     * that losing the herbivores is a real way to fail.
+     */
+    preyRefugeFloor?: number;
     /** How many ticks an offspring remains in the juvenile follower stage (default 0, off). */
     juvenileDuration?: number;
     /** Social mode: 'solitary' (default, independent) or 'pack' (alarm calls & hunt scent tracking). */
@@ -351,6 +358,8 @@ export class World {
     private nextId = 1;
     private births: Record<SpeciesKind, number> = EMPTY_COUNTS();
     private deaths: Record<SpeciesKind, number> = EMPTY_COUNTS();
+    /** Lifetime deaths by cause, so a finished run can say what went wrong. */
+    readonly deathCauses: Record<SpeciesKind, Record<string, number>> = { herbivore: {}, carnivore: {} };
     private sexualBirthTotal = 0;
     private asexualBirthTotal = 0;
     /** Ancestry of every entity ever spawned, so kinship outlives the dead. */
@@ -485,7 +494,23 @@ export class World {
 
     /** Spawn a new plant into the world and spatial index. */
     spawnPlant(): void {
-        const spot = this.plantPosition();
+        this.addPlant(this.plantPosition());
+    }
+
+    /**
+     * Grow a plant at a chosen spot instead of letting vegetation pick one.
+     *
+     * Only challenge mode calls this (docs/game-rules.md 〈挑戰模式〉): an
+     * observed run never gets grass from anywhere but `plantPosition`. Returns
+     * false when the world is already full of plants.
+     */
+    spawnPlantAt(x: number, y: number): boolean {
+        if (this.plants.length >= this.plantParams.maxPlants) return false;
+        this.addPlant({ ...this.clampPos({ x, y }), route: "seed" });
+        return true;
+    }
+
+    private addPlant(spot: { x: number; y: number; route: PlantRoute }): void {
         const plant: Plant = {
             id: this.nextId++,
             x: spot.x,
@@ -1163,7 +1188,8 @@ export class World {
             this.populationOf(isCannibal ? "carnivore" : "herbivore") /
             (this.config.width * this.config.height);
         const scarcity = Math.min(1, preyDensity / PREY_REFUGE_DENSITY);
-        const factor = scarcity * scarcity * scarcity * SATURATION_BONUS + REFUGE_FLOOR;
+        const factor =
+            scarcity * scarcity * scarcity * SATURATION_BONUS + (this.config.preyRefugeFloor ?? REFUGE_FLOOR);
         if (this.rng() < CATCH_CHANCE * factor) {
             const meat = found.item.energy;
             this.kill(found.item, "preyed");
@@ -1326,6 +1352,8 @@ export class World {
         if (!e.alive) return;
         e.alive = false;
         this.deaths[e.species.kind]++;
+        const causes = this.deathCauses[e.species.kind];
+        causes[reason] = (causes[reason] ?? 0) + 1;
         // The body stays behind with its remaining energy (rule 6: carrion).
         if (e.energy > 0) {
             this.carrions.push({

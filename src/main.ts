@@ -15,6 +15,7 @@ import { createControls } from "./ui/controls";
 import { createInspector } from "./ui/inspector";
 import { createSandboxPanel } from "./ui/sandbox-panel";
 import { createWelcome } from "./ui/welcome";
+import { openChallenge } from "./challenge/app";
 import { ReplayRecorder } from "./observe/replay";
 import { DEFAULT_TICKS_PER_SECOND, SPEED_STEPS, advanceTicks } from "./observe/pacing";
 import { desertEra, grasslandEra, iceAgeEra } from "./sim/era";
@@ -56,7 +57,7 @@ let ctx: RenderContext = createRenderContext(
 );
 const pool = new MeshPool(ctx.scene, world.config.era);
 const observerCam = new ObserverCamera(ctx.camera, ctx.renderer.domElement, world.config.width, world.config.height);
-const hud = createHud(container);
+const hud = createHud(container, () => restart());
 const inspector = createInspector(container);
 const sandboxPanel = createSandboxPanel(container, () => world);
 const recorder = new ReplayRecorder(1, 3600);
@@ -68,6 +69,8 @@ let tickCarry = 0;
 let lastFrameMs = performance.now();
 let paused = true;
 let replayIndex: number | null = null;
+/** True while challenge mode covers the page and owns its input. */
+let inChallenge = false;
 
 // Welcome screen: pick an era and how the populations propagate, then start.
 // The picker is reopened by 換設定, so these two outlive the first choice —
@@ -85,8 +88,8 @@ const welcome = createWelcome(
         paused = false;
     },
     [grasslandEra, iceAgeEra, desertEra],
+    startChallenge,
 );
-welcome.show();
 
 const controls = createControls(container, {
     onPauseToggle: () => {
@@ -115,12 +118,16 @@ const controls = createControls(container, {
     onEndRun: () => {
         world.terminate();
     },
+    onRestart: () => {
+        restart();
+        paused = false;
+    },
 });
 
 window.addEventListener("keydown", (event) => {
     // While the picker is up it owns the keyboard, so a Space or R meant for
     // the card in front of the player cannot silently re-seed what is behind.
-    if (welcome.isOpen()) return;
+    if (welcome.isOpen() || inChallenge) return;
     if (event.code === "Space") {
         paused = !paused;
         event.preventDefault();
@@ -144,11 +151,16 @@ window.addEventListener("keydown", (event) => {
 // as a click when the pointer barely moved between down and up).
 let downX = 0;
 let downY = 0;
+/** Whether a second finger joined this gesture: a pinch never selects. */
+let pinched = false;
 ctx.renderer.domElement.addEventListener("pointerdown", (event) => {
+    pinched = !event.isPrimary;
+    if (pinched) return;
     downX = event.clientX;
     downY = event.clientY;
 });
 ctx.renderer.domElement.addEventListener("pointerup", (event) => {
+    if (pinched || !event.isPrimary) return;
     if (Math.hypot(event.clientX - downX, event.clientY - downY) > 4) return; // it was a drag
     const rect = ctx.renderer.domElement.getBoundingClientRect();
     const ndcX = ((event.clientX - rect.left) / rect.width) * 2 - 1;
@@ -236,7 +248,24 @@ function renderLive(animTime: number): void {
     hud.update(world, paused);
 }
 
+/**
+ * Hand the page to challenge mode. It runs a world of its own, so the observed
+ * run is only stopped, never touched, and the picker comes back afterwards.
+ */
+function startChallenge(): void {
+    inChallenge = true;
+    paused = true;
+    openChallenge(container, () => {
+        inChallenge = false;
+        lastFrameMs = performance.now();
+        welcome.show();
+        requestAnimationFrame(frame);
+    });
+}
+
 function frame(): void {
+    // Drawing a hidden world would cost a phone half its frame rate.
+    if (inChallenge) return;
     const nowMs = performance.now();
     const animTime = (nowMs - animStart) / 1000;
     const replayIndexNow = replayIndex;
@@ -255,12 +284,23 @@ function frame(): void {
 }
 
 function onResize(): void {
+    // The same world on a phone is a third as wide, so draw what lives in it
+    // larger there; true size would leave an animal four pixels across.
+    const small = container.clientWidth <= 600;
+    pool.animalScale = small ? 1.6 : 1;
+    pool.plantScale = small ? 1.8 : 1;
     resizeContext(ctx, container.clientWidth, container.clientHeight);
 }
 window.addEventListener("resize", onResize);
 onResize();
 
-frame();
+// A link ending in #challenge goes straight to the game.
+if (window.location.hash === "#challenge") {
+    startChallenge();
+} else {
+    welcome.show();
+    frame();
+}
 
 /**
  * Select whatever a click landed on. A tuft is selected exactly like an animal
