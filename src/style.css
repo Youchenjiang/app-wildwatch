@@ -634,6 +634,51 @@ body {
     display: none;
 }
 
+/* The way into challenge mode. Above the seeding choices because those only
+   belong to an observed run. */
+#welcome-challenge {
+    padding: 12px 28px;
+    font-family: inherit;
+    font-size: 16px;
+    font-weight: 700;
+    color: #0b120d;
+    background: #ffd15c;
+    border: none;
+    border-radius: 10px;
+    cursor: pointer;
+}
+
+#welcome-challenge:hover {
+    background: #ffdd85;
+}
+
+#welcome-challenge small {
+    display: block;
+    font-size: 12px;
+    font-weight: 500;
+}
+
+/* On a phone the picker is taller than the screen: let it scroll, and stack
+   the scenes instead of squeezing three columns side by side. */
+@media (max-width: 600px) {
+    #welcome {
+        justify-content: flex-start;
+        padding: 24px 16px;
+        box-sizing: border-box;
+        overflow-y: auto;
+    }
+
+    #welcome .era-cards {
+        flex-direction: column;
+        width: 100%;
+    }
+
+    #welcome .era-picker {
+        width: 100%;
+        margin: 4px 0;
+    }
+}
+
 #welcome .welcome-icon {
     font-size: 48px;
     line-height: 1;

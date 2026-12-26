@@ -103,6 +103,15 @@ describe("welcome close and cancel controls", () => {
             }
             expect(welcome.isOpen()).toBe(false);
             expect(startCalls).toBe(0);
+
+            // 5. Challenge mode closes the picker without seeding a run
+            let challengeCalls = 0;
+            const second = createMockElement("div");
+            const picker = createWelcome(asHTMLElement(second), () => { startCalls++; }, ERAS, () => { challengeCalls++; });
+            picker.show();
+            second.querySelector("#welcome-challenge")?.click();
+            expect(picker.isOpen()).toBe(false);
+            expect([challengeCalls, startCalls]).toEqual([1, 0]);
         } finally {
             globalThis.document = origDoc;
             if (origAdd) globalThis.window.addEventListener = origAdd;

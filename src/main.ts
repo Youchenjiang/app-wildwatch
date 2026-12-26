@@ -15,6 +15,7 @@ import { createControls } from "./ui/controls";
 import { createInspector } from "./ui/inspector";
 import { createSandboxPanel } from "./ui/sandbox-panel";
 import { createWelcome } from "./ui/welcome";
+import { openChallenge } from "./challenge/app";
 import { ReplayRecorder } from "./observe/replay";
 import { DEFAULT_TICKS_PER_SECOND, SPEED_STEPS, advanceTicks } from "./observe/pacing";
 import { desertEra, grasslandEra, iceAgeEra } from "./sim/era";
@@ -68,6 +69,8 @@ let tickCarry = 0;
 let lastFrameMs = performance.now();
 let paused = true;
 let replayIndex: number | null = null;
+/** True while challenge mode covers the page and owns its input. */
+let inChallenge = false;
 
 // Welcome screen: pick an era and how the populations propagate, then start.
 // The picker is reopened by 換設定, so these two outlive the first choice —
@@ -85,8 +88,8 @@ const welcome = createWelcome(
         paused = false;
     },
     [grasslandEra, iceAgeEra, desertEra],
+    startChallenge,
 );
-welcome.show();
 
 const controls = createControls(container, {
     onPauseToggle: () => {
@@ -120,7 +123,7 @@ const controls = createControls(container, {
 window.addEventListener("keydown", (event) => {
     // While the picker is up it owns the keyboard, so a Space or R meant for
     // the card in front of the player cannot silently re-seed what is behind.
-    if (welcome.isOpen()) return;
+    if (welcome.isOpen() || inChallenge) return;
     if (event.code === "Space") {
         paused = !paused;
         event.preventDefault();
@@ -236,7 +239,24 @@ function renderLive(animTime: number): void {
     hud.update(world, paused);
 }
 
+/**
+ * Hand the page to challenge mode. It runs a world of its own, so the observed
+ * run is only stopped, never touched, and the picker comes back afterwards.
+ */
+function startChallenge(): void {
+    inChallenge = true;
+    paused = true;
+    openChallenge(container, () => {
+        inChallenge = false;
+        lastFrameMs = performance.now();
+        welcome.show();
+        requestAnimationFrame(frame);
+    });
+}
+
 function frame(): void {
+    // Drawing a hidden world would cost a phone half its frame rate.
+    if (inChallenge) return;
     const nowMs = performance.now();
     const animTime = (nowMs - animStart) / 1000;
     const replayIndexNow = replayIndex;
@@ -260,7 +280,13 @@ function onResize(): void {
 window.addEventListener("resize", onResize);
 onResize();
 
-frame();
+// A link ending in #challenge goes straight to the game.
+if (window.location.hash === "#challenge") {
+    startChallenge();
+} else {
+    welcome.show();
+    frame();
+}
 
 /**
  * Select whatever a click landed on. A tuft is selected exactly like an animal

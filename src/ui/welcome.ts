@@ -73,6 +73,7 @@ export function createWelcome(
     container: HTMLElement,
     onStart: (era: EraConfig | undefined, reproduction: ReproductionMode) => void,
     eras: ReadonlyArray<EraConfig>,
+    onChallenge?: () => void,
 ): Welcome {
     const el = document.createElement("div");
     el.id = "welcome";
@@ -101,8 +102,9 @@ export function createWelcome(
             <b>點擊個體</b>可查看其狀態與記憶。
             季節循環帶來環境壓力——留意種群的起伏。
         </div>
+        <button type="button" id="welcome-challenge">挑戰模式<small>當老天爺，讓兩種動物活過 8 季</small></button>
         <div class="era-picker">
-            <div class="era-picker-label">選擇場景</div>
+            <div class="era-picker-label">或只觀察：選擇場景</div>
             <div class="era-cards">${eraCards}</div>
         </div>
         <div class="era-picker">
@@ -196,6 +198,15 @@ export function createWelcome(
     const startButton = el.querySelector<HTMLButtonElement>("#welcome-start");
     if (startButton) {
         startButton.addEventListener("click", () => start());
+    }
+
+    const challengeButton = el.querySelector<HTMLButtonElement>("#welcome-challenge");
+    if (challengeButton) {
+        challengeButton.hidden = onChallenge === undefined;
+        challengeButton.addEventListener("click", () => {
+            close();
+            onChallenge?.();
+        });
     }
 
     const closeButton = el.querySelector<HTMLButtonElement>("#welcome-close");
