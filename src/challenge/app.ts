@@ -2,7 +2,12 @@
  * Runs challenge mode on screen: its own canvas, camera, loop and controls,
  * laid over the observer app and torn down again on the way out.
  */
-import * as THREE from "three";
+import {
+    Plane,
+    Raycaster,
+    Vector2,
+    Vector3,
+} from "three";
 import "./challenge.css";
 import { MeshPool } from "../render/meshes";
 import { atmosphereColorsForEra, createRenderContext } from "../render/scene";
@@ -26,7 +31,7 @@ const ANIMAL_SCALE = 1.55;
 /** Grass is what the player spends power on, so it has to be easy to see. */
 const PLANT_SCALE = 2.6;
 /** Straight-on and steep, so the square world fills a portrait screen. */
-const CAMERA_OFFSET = new THREE.Vector3(0, 118, 42);
+const CAMERA_OFFSET = new Vector3(0, 118, 42);
 const MAP_MARGIN = 1.05;
 
 export interface ChallengeApp {
@@ -86,7 +91,7 @@ export function openChallenge(container: HTMLElement, onExit: () => void): Chall
     pool.animalScale = ANIMAL_SCALE;
     pool.plantScale = PLANT_SCALE;
     const effects = new ChallengeEffects(ctx.scene);
-    const center = new THREE.Vector3(CHALLENGE_SIZE / 2, 0, CHALLENGE_SIZE / 2);
+    const center = new Vector3(CHALLENGE_SIZE / 2, 0, CHALLENGE_SIZE / 2);
     ctx.camera.position.copy(center).add(CAMERA_OFFSET);
     ctx.camera.lookAt(center);
 
@@ -136,14 +141,14 @@ export function openChallenge(container: HTMLElement, onExit: () => void): Chall
     /** The world spot under a screen point, held inside the map. */
     function spotAt(event: PointerEvent): { x: number; y: number } | null {
         const rect = canvas.getBoundingClientRect();
-        const pointer = new THREE.Vector2(
+        const pointer = new Vector2(
             ((event.clientX - rect.left) / rect.width) * 2 - 1,
             1 - ((event.clientY - rect.top) / rect.height) * 2,
         );
-        const ray = new THREE.Raycaster();
+        const ray = new Raycaster();
         ctx.camera.updateMatrixWorld();
         ray.setFromCamera(pointer, ctx.camera);
-        const hit = ray.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), new THREE.Vector3());
+        const hit = ray.ray.intersectPlane(new Plane(new Vector3(0, 1, 0), 0), new Vector3());
         if (!hit) return null;
         const slack = 6;
         if (hit.x < -slack || hit.z < -slack || hit.x > CHALLENGE_SIZE + slack || hit.z > CHALLENGE_SIZE + slack) return null;
@@ -310,7 +315,7 @@ export function openChallenge(container: HTMLElement, onExit: () => void): Chall
         current: () => challenge,
         begin,
         screenPoint: (x: number, y: number) => {
-            const at = new THREE.Vector3(x, 0, y).project(ctx.camera);
+            const at = new Vector3(x, 0, y).project(ctx.camera);
             return { x: ((at.x + 1) / 2) * stage.clientWidth, y: ((1 - at.y) / 2) * stage.clientHeight };
         },
     };

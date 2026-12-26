@@ -281,7 +281,7 @@ describe("challenge words and records", () => {
         expect(saveBest("ice", { score: 900, stars: 2 })).toBe(true);
         expect(saveBest("ice", { score: 1500, stars: 1 })).toBe(false);
         expect(loadBest().ice).toEqual({ score: 900, stars: 2 });
-        vi.stubGlobal("localStorage", undefined);
+        vi.stubGlobal("localStorage", null);
         expect(loadBest()).toEqual({});
         expect(() => saveBest("ice", { score: 1, stars: 1 })).not.toThrow();
     });

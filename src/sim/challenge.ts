@@ -525,6 +525,8 @@ export class Challenge {
             case "lightning":
                 for (const entity of this.animalsWithin(x, y, radius)) this.world.cullEntity(entity, "lightning");
                 break;
+            default:
+                return unhandled(power);
         }
         this.cues.push({ kind: power, x, y, radius });
         this.world.recordIntervention(`cast:${power}`);
@@ -658,6 +660,8 @@ export class Challenge {
             case "sageCarnivore":
                 this.teach("carnivore");
                 break;
+            default:
+                unhandled(id);
         }
     }
 
@@ -842,6 +846,11 @@ export class Challenge {
         }
         this.fires = this.fires.filter((fire) => fire.ticksLeft > 0);
     }
+}
+
+/** Reaching this is a compile error: every case of the union has its own. */
+function unhandled(value: never): never {
+    throw new Error(`Unhandled challenge case: ${String(value)}`);
 }
 
 function clampToWorld(value: number): number {

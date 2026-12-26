@@ -295,8 +295,8 @@ export function createChallengeUi(container: HTMLElement, callbacks: ChallengeUi
         refuse(power) {
             const button = powerEls.get(power);
             button?.classList.remove("shake");
-            // Reading a layout property restarts the animation on a repeat tap.
-            void button?.offsetWidth;
+            // Measuring the button restarts the animation on a repeat tap.
+            button?.getBoundingClientRect();
             button?.classList.add("shake");
         },
     };
