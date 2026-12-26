@@ -629,6 +629,11 @@ export class MeshPool {
         this.plantTroughColor = new THREE.Color(era?.plantTroughColor ?? 0x9a7b4d);
         this.syncSeason(null);
     }
+    /** Draws live animals larger than life without touching the sim: challenge
+     * mode shows a whole world on a phone, where true size is a few pixels. */
+    animalScale = 1;
+    /** The same for grass. */
+    plantScale = 1;
     private readonly scene: THREE.Scene;
     private readonly npcMeshes = new Map<number, THREE.Mesh>();
     private readonly npcShadows = new Map<number, THREE.Mesh>();
@@ -851,7 +856,7 @@ export class MeshPool {
                 // The silhouette follows the species, not the colour alone.
                 mesh = this.addAnimal(e.id, e.species.kind, this.materialFor(e.species.color, true));
             }
-            const scale = 0.6 + 0.8 * Math.min(1, e.energy / e.species.maxEnergy);
+            const scale = (0.6 + 0.8 * Math.min(1, e.energy / e.species.maxEnergy)) * this.animalScale;
             const lift = this.poseAnimal(mesh, e.id, e.pos.x, e.pos.y, e.angle, scale);
             this.pickList.push({ id: e.id, mesh });
 
@@ -1095,7 +1100,7 @@ export class MeshPool {
             // instead of lifting its base out of the soil — and so a tuft that
             // has been grazed down a bite or two shows it unasked.
             mesh.scale.setScalar(
-                this.plantSeasonScale * plantBiteScale(p.energy / this.plantFullEnergy),
+                this.plantSeasonScale * this.plantScale * plantBiteScale(p.energy / this.plantFullEnergy),
             );
             mesh.position.set(p.x, 0, p.y);
             // Tufts are pickable: a selected one can be asked how many bites it
