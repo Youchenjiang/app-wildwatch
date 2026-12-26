@@ -89,7 +89,7 @@ export function gameOverVeil(
     return {
         hidden: false,
         title: `${name}族群滅絕`,
-        sub: `本次訓練於回合 ${turn} 結束 · 共 ${tick} ticks${modeNote}<br>按 <kbd>R</kbd> 重新投放`,
+        sub: `本次訓練於回合 ${turn} 結束 · 共 ${tick} ticks${modeNote}`,
     };
 }
 
@@ -267,7 +267,8 @@ function updateSparklines(
     lines.kin.setAttribute("points", seriesPoints(records, (rec) => rec.kinDensity, 1));
 }
 
-export function createHud(container: HTMLElement): Hud {
+/** `onRestart` drives the button on the game-over veil: a phone has no R key. */
+export function createHud(container: HTMLElement, onRestart?: () => void): Hud {
     const el = document.createElement("div");
     el.id = "hud";
     el.innerHTML = `
@@ -336,6 +337,7 @@ export function createHud(container: HTMLElement): Hud {
                 </g>
             </svg>
         </div>
+        <button type="button" id="hud-toggle" aria-expanded="false">詳細</button>
         <div class="hud-help">空白鍵 暫停 · +/− 速度 · R 重新投放</div>
     `;
     container.appendChild(el);
@@ -347,6 +349,7 @@ export function createHud(container: HTMLElement): Hud {
     overEl.innerHTML = `
         <div class="over-title" id="over-title"></div>
         <div class="over-sub" id="over-sub"></div>
+        <button type="button" id="over-restart">重新投放</button>
     `;
     container.appendChild(overEl);
 
@@ -396,6 +399,17 @@ export function createHud(container: HTMLElement): Hud {
     const overSubEl = queryOver("#over-sub");
 
     let activeWorld: World | null = null;
+
+    queryOver<HTMLButtonElement>("#over-restart").addEventListener("click", () => onRestart?.());
+
+    // On a phone the panel starts as one line of counts and opens on request;
+    // on a wide screen everything is always out and CSS hides this button.
+    const toggleEl = queryHud<HTMLButtonElement>("#hud-toggle");
+    toggleEl.addEventListener("click", () => {
+        const open = el.classList.toggle("open");
+        toggleEl.textContent = open ? "收起" : "詳細";
+        toggleEl.setAttribute("aria-expanded", String(open));
+    });
 
     godInfoEl.addEventListener("click", () => {
         if (!activeWorld) return;

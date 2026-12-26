@@ -22,6 +22,8 @@ export interface ControlsCallbacks {
     /** Toggle the sandbox experiment panel for runtime modifications. */
     onToggleSandbox?(): void;
     onEndRun(): void;
+    /** Seed a new run with the settings in force, like the R key. */
+    onRestart?(): void;
 }
 
 export interface Controls {
@@ -46,8 +48,9 @@ export function createControls(container: HTMLElement, callbacks: ControlsCallba
                 <span id="ctl-speed-label">${speedLabel(DEFAULT_TICKS_PER_SECOND)}</span>
                 <button id="ctl-faster" title="加速（每秒 tick 數）">＋</button>
             </div>
+            <button id="ctl-restart" title="以目前設定重新投放（R）">↻ 重來</button>
             <span class="ctl-sep"></span>
-            <button id="ctl-cam" title="重置視角">🎯 重置</button>
+            <button id="ctl-cam" title="重置視角">🎯 視角</button>
             <button id="ctl-setup" title="選擇場景與繁殖方式，重新投放">⚙ 換設定</button>
             <button id="ctl-sandbox" title="開啟沙盒實驗控制面板，進行運行中干預">🧪 沙盒</button>
             <button id="ctl-end" title="結束本局">⏹ 結束</button>
@@ -78,6 +81,7 @@ export function createControls(container: HTMLElement, callbacks: ControlsCallba
     pauseBtn.addEventListener("click", () => callbacks.onPauseToggle());
     findElement<HTMLButtonElement>("#ctl-slower").addEventListener("click", () => callbacks.onSpeedChange(-1));
     findElement<HTMLButtonElement>("#ctl-faster").addEventListener("click", () => callbacks.onSpeedChange(1));
+    findElement<HTMLButtonElement>("#ctl-restart").addEventListener("click", () => callbacks.onRestart?.());
     findElement<HTMLButtonElement>("#ctl-cam").addEventListener("click", () => callbacks.onCameraReset());
     findElement<HTMLButtonElement>("#ctl-setup").addEventListener("click", () => callbacks.onChangeSetup());
     findElement<HTMLButtonElement>("#ctl-sandbox").addEventListener("click", () => callbacks.onToggleSandbox?.());

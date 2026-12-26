@@ -13,8 +13,18 @@ body {
     inset: 0;
 }
 
+/* Pinching the page itself would blow the panels up over the map, which is
+   what happened on a phone: the map handles pinches, and the page only scrolls. */
+html,
+body,
+#app,
+#app * {
+    touch-action: pan-y;
+}
+
 #app canvas {
     display: block;
+    touch-action: none;
 }
 
 /* ------------------------------------------------------------- HUD panel */
@@ -652,31 +662,33 @@ body {
     background: #ffdd85;
 }
 
+#welcome .welcome-panel {
+    display: contents;
+}
+
+/* Only a phone folds the observer's choices away; see the end of this file. */
+#welcome-observe,
+#hud-toggle {
+    display: none;
+}
+
+#over-restart {
+    margin-top: 8px;
+    padding: 10px 24px;
+    font-family: inherit;
+    font-size: 14px;
+    font-weight: 700;
+    color: #0b120d;
+    background: #8fd9a2;
+    border: none;
+    border-radius: 8px;
+    cursor: pointer;
+}
+
 #welcome-challenge small {
     display: block;
     font-size: 12px;
     font-weight: 500;
-}
-
-/* On a phone the picker is taller than the screen: let it scroll, and stack
-   the scenes instead of squeezing three columns side by side. */
-@media (max-width: 600px) {
-    #welcome {
-        justify-content: flex-start;
-        padding: 24px 16px;
-        box-sizing: border-box;
-        overflow-y: auto;
-    }
-
-    #welcome .era-cards {
-        flex-direction: column;
-        width: 100%;
-    }
-
-    #welcome .era-picker {
-        width: 100%;
-        margin: 4px 0;
-    }
 }
 
 #welcome .welcome-icon {
@@ -1030,4 +1042,401 @@ body {
 #sandbox-panel .sb-log-item {
     padding: 1px 0;
     border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+}
+
+/* ------------------------------------------------------------- Phones
+   Last in the file so it wins over the desktop rules above. The map comes
+   first: panels start small, stay inside the screen, and every control is big
+   enough for a thumb. Keyboard hints mean nothing here. */
+
+@media (max-width: 600px) {
+    #hud .hud-help,
+    #welcome .welcome-keys {
+        display: none;
+    }
+
+    /* Status: one line of counts, the rest behind 詳細. */
+
+    #hud {
+        right: 8px;
+        left: 8px;
+        top: 8px;
+        width: auto;
+        max-height: calc(100% - 140px);
+        padding: 8px;
+        box-sizing: border-box;
+        overflow-y: auto;
+        font-size: 14px;
+        background: rgba(8, 14, 10, 0.94);
+        z-index: 5;
+    }
+
+    #hud:not(.open) {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+    }
+
+    #hud:not(.open) .hud-title,
+    #hud:not(.open) .hud-turn,
+    #hud:not(.open) .bar,
+    #hud:not(.open) .hud-meta,
+    #hud:not(.open) .hud-stat,
+    #hud:not(.open) .hud-chart {
+        /* The god row sets its own display inline. */
+        display: none !important;
+    }
+
+    #hud:not(.open) .hud-head,
+    #hud:not(.open) .hud-species {
+        margin: 0;
+    }
+
+    #hud:not(.open) .hud-head {
+        order: 2;
+    }
+
+    #hud:not(.open) .hud-badges {
+        flex-direction: column;
+        align-items: stretch;
+        text-align: center;
+    }
+
+    #hud:not(.open) .hud-species {
+        flex: 1;
+        flex-direction: row;
+        min-width: 0;
+    }
+
+    #hud:not(.open) .hud-card {
+        flex: 1;
+        min-width: 0;
+        padding: 8px;
+    }
+
+    #hud:not(.open) .hud-card-head {
+        white-space: nowrap;
+    }
+
+    #hud .hud-card-head {
+        font-size: 14px;
+    }
+
+    #hud .hud-pop-num {
+        font-size: 18px;
+    }
+
+    #hud .hud-title {
+        font-size: 16px;
+    }
+
+    #hud .hud-badge,
+    #hud .hud-state {
+        white-space: nowrap;
+    }
+
+    #hud .hud-badge,
+    #hud .hud-state,
+    #hud .hud-chart-legend,
+    #hud .hud-chart-tabs button {
+        font-size: 12px;
+    }
+
+    #hud .hud-turn,
+    #hud .hud-meta,
+    #hud .hud-stat {
+        font-size: 13px;
+        color: #a9c2b1;
+    }
+
+    #hud .hud-chart-tabs button,
+    #hud #god-export-btn {
+        min-height: 36px;
+        padding: 4px 12px !important;
+        font-size: 13px !important;
+    }
+
+    #hud .hud-chart svg {
+        height: 72px;
+    }
+
+    #hud-toggle {
+        display: block;
+        order: 3;
+        min-width: 52px;
+        height: 44px;
+        padding: 0 8px;
+        font-family: inherit;
+        font-size: 14px;
+        font-weight: 700;
+        color: #e4f2ea;
+        background: #1d3324;
+        border: 1px solid rgba(130, 170, 140, 0.5);
+        border-radius: 8px;
+    }
+
+    #hud.open #hud-toggle {
+        width: 100%;
+        margin-top: 8px;
+    }
+
+    /* Controls: two rows of thumb-sized buttons. */
+
+    #controls {
+        right: 8px;
+        bottom: calc(8px + env(safe-area-inset-bottom, 0px));
+        left: 8px;
+        padding: 6px;
+        transform: none;
+    }
+
+    #controls .ctl-row {
+        display: grid;
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+        gap: 6px;
+    }
+
+    #controls .ctl-sep {
+        display: none;
+    }
+
+    #controls .ctl-speed {
+        grid-column: span 2;
+    }
+
+    #controls .ctl-speed button {
+        flex: none;
+        width: 44px;
+        font-size: 20px;
+    }
+
+    #controls #ctl-speed-label {
+        flex: 1;
+        font-size: 14px;
+    }
+
+    #controls button,
+    #controls #ctl-end {
+        height: 44px;
+        padding: 0;
+        font-size: 14px;
+    }
+
+    #controls .ctl-replay button {
+        padding: 0 10px;
+    }
+
+    #controls #ctl-scrub {
+        min-width: 0;
+    }
+
+    /* Cards that open over the map sit between the status and the controls. */
+
+    #inspector {
+        top: 76px;
+        right: 8px;
+        left: 8px;
+        width: auto;
+        max-height: 40%;
+        box-sizing: border-box;
+        overflow-y: auto;
+        font-size: 13px;
+        background: rgba(8, 14, 10, 0.94);
+    }
+
+    #inspector .insp-head {
+        font-size: 15px;
+    }
+
+    #inspector #insp-close,
+    #sandbox-panel .sb-close {
+        width: 44px;
+        height: 44px;
+        margin: -8px -8px -8px auto;
+        font-size: 18px;
+    }
+
+    #inspector .insp-rows {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        column-gap: 16px;
+    }
+
+    #inspector .insp-frozen,
+    #inspector .insp-mem-empty,
+    #inspector .insp-meal-sum,
+    #inspector .insp-mem-title,
+    #inspector .insp-mem-head,
+    #inspector .insp-mem-row {
+        font-size: 12px;
+    }
+
+    #inspector .insp-frozen {
+        grid-column: 1 / -1;
+    }
+
+    #inspector .insp-mem-head,
+    #inspector .insp-mem-row {
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
+
+    /* The card scrolls as a whole; a scroller inside it would trap the thumb. */
+    #inspector .insp-mem {
+        max-height: none;
+        overflow: visible;
+    }
+
+    #sandbox-panel {
+        right: 8px;
+        bottom: calc(122px + env(safe-area-inset-bottom, 0px));
+        left: 8px;
+        width: auto;
+        max-height: calc(100% - 210px);
+        box-sizing: border-box;
+        overflow-y: auto;
+        font-size: 14px;
+        transform: none;
+    }
+
+    #sandbox-panel .sb-title {
+        font-size: 16px;
+    }
+
+    #sandbox-panel .sb-notice,
+    #sandbox-panel .sb-label,
+    #sandbox-panel .sb-mode-desc,
+    #sandbox-panel .sb-logs {
+        font-size: 13px;
+    }
+
+    #sandbox-panel .sb-mode-btn,
+    #sandbox-panel .sb-action-btn {
+        min-height: 44px;
+        font-size: 14px;
+    }
+
+    #sandbox-panel .sb-slider-row input[type="range"] {
+        height: 32px;
+    }
+
+    #hud-over {
+        width: calc(100% - 32px);
+        padding: 20px 16px;
+        box-sizing: border-box;
+    }
+
+    #hud-over .over-title {
+        font-size: 22px;
+    }
+
+    #hud-over .over-sub {
+        font-size: 14px;
+    }
+
+    #over-restart {
+        width: 100%;
+        min-height: 48px;
+        font-size: 16px;
+    }
+
+    /* Welcome: the game is the way in, observing is one tap further. */
+
+    #welcome {
+        gap: 14px;
+        padding: 24px 16px;
+        box-sizing: border-box;
+        overflow-y: auto;
+        background: rgba(6, 10, 7, 0.94);
+    }
+
+    #welcome.observing {
+        justify-content: flex-start;
+    }
+
+    #welcome .welcome-title {
+        font-size: 28px;
+    }
+
+    #welcome-challenge {
+        width: 100%;
+        min-height: 76px;
+        font-size: 22px;
+        border-radius: 14px;
+    }
+
+    #welcome-challenge small {
+        font-size: 14px;
+    }
+
+    #welcome-observe {
+        display: block;
+        width: 100%;
+        min-height: 44px;
+        font-family: inherit;
+        font-size: 15px;
+        color: #a8c4b2;
+        background: none;
+        border: none;
+    }
+
+    #welcome:not(.observing) .welcome-panel {
+        display: none;
+    }
+
+    #welcome .welcome-sub {
+        max-width: none;
+        font-size: 14px;
+    }
+
+    #welcome .era-picker {
+        width: 100%;
+        margin: 0;
+    }
+
+    #welcome .era-picker-label,
+    #welcome .mode-desc {
+        font-size: 13px;
+    }
+
+    #welcome .era-cards {
+        flex-direction: column;
+        width: 100%;
+    }
+
+    #welcome .era-card {
+        display: grid;
+        grid-template-columns: 24px minmax(0, 1fr);
+        gap: 0 12px;
+        width: 100%;
+        min-height: 56px;
+        text-align: left;
+    }
+
+    #welcome .era-swatch {
+        grid-row: span 2;
+    }
+
+    #welcome .era-name {
+        font-size: 15px;
+    }
+
+    #welcome .era-desc {
+        font-size: 13px;
+    }
+
+    #welcome .mode-cards {
+        width: 100%;
+    }
+
+    #welcome .mode-card {
+        flex: 1;
+        min-height: 44px;
+        font-size: 15px;
+    }
+
+    #welcome-start,
+    #welcome-cancel {
+        min-height: 48px;
+        font-size: 16px;
+    }
 }

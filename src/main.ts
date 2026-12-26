@@ -57,7 +57,7 @@ let ctx: RenderContext = createRenderContext(
 );
 const pool = new MeshPool(ctx.scene, world.config.era);
 const observerCam = new ObserverCamera(ctx.camera, ctx.renderer.domElement, world.config.width, world.config.height);
-const hud = createHud(container);
+const hud = createHud(container, () => restart());
 const inspector = createInspector(container);
 const sandboxPanel = createSandboxPanel(container, () => world);
 const recorder = new ReplayRecorder(1, 3600);
@@ -118,6 +118,10 @@ const controls = createControls(container, {
     onEndRun: () => {
         world.terminate();
     },
+    onRestart: () => {
+        restart();
+        paused = false;
+    },
 });
 
 window.addEventListener("keydown", (event) => {
@@ -147,11 +151,16 @@ window.addEventListener("keydown", (event) => {
 // as a click when the pointer barely moved between down and up).
 let downX = 0;
 let downY = 0;
+/** Whether a second finger joined this gesture: a pinch never selects. */
+let pinched = false;
 ctx.renderer.domElement.addEventListener("pointerdown", (event) => {
+    pinched = !event.isPrimary;
+    if (pinched) return;
     downX = event.clientX;
     downY = event.clientY;
 });
 ctx.renderer.domElement.addEventListener("pointerup", (event) => {
+    if (pinched || !event.isPrimary) return;
     if (Math.hypot(event.clientX - downX, event.clientY - downY) > 4) return; // it was a drag
     const rect = ctx.renderer.domElement.getBoundingClientRect();
     const ndcX = ((event.clientX - rect.left) / rect.width) * 2 - 1;
@@ -275,6 +284,11 @@ function frame(): void {
 }
 
 function onResize(): void {
+    // The same world on a phone is a third as wide, so draw what lives in it
+    // larger there; true size would leave an animal four pixels across.
+    const small = container.clientWidth <= 600;
+    pool.animalScale = small ? 1.6 : 1;
+    pool.plantScale = small ? 1.8 : 1;
     resizeContext(ctx, container.clientWidth, container.clientHeight);
 }
 window.addEventListener("resize", onResize);

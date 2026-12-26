@@ -112,6 +112,15 @@ describe("welcome close and cancel controls", () => {
             second.querySelector("#welcome-challenge")?.click();
             expect(picker.isOpen()).toBe(false);
             expect([challengeCalls, startCalls]).toEqual([1, 0]);
+
+            // 6. The observer's choices start folded, open on request, and are
+            //    already open when a run in progress asks for its settings
+            picker.show();
+            expect(second.children[0].classList.contains("observing")).toBe(false);
+            second.querySelector("#welcome-observe")?.click();
+            expect(second.children[0].classList.contains("observing")).toBe(true);
+            picker.show({ era: grasslandEra, reproduction: "asexual" });
+            expect(second.children[0].classList.contains("observing")).toBe(true);
         } finally {
             globalThis.document = origDoc;
             if (origAdd) globalThis.window.addEventListener = origAdd;

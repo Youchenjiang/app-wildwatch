@@ -28,7 +28,6 @@
     font-family: inherit;
     color: inherit;
     cursor: pointer;
-    touch-action: manipulation;
 }
 
 #challenge button:focus-visible {
@@ -320,10 +319,9 @@
 #challenge .ch-toast {
     position: absolute;
     top: 130px;
-    right: 0;
-    left: 0;
-    width: fit-content;
-    max-width: calc(100% - 24px);
+    right: 12px;
+    left: 12px;
+    max-width: 536px;
     margin: 0 auto;
     box-sizing: border-box;
     padding: 8px 14px;
