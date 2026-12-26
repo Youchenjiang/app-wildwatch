@@ -28,15 +28,23 @@ export interface ChallengeUiCallbacks {
     onPower(id: PowerId): void;
     onPauseToggle(): void;
     onSpeedToggle(): void;
+    onSoundToggle(): void;
     onMenu(): void;
     onExit(): void;
+}
+
+export interface ChallengeUiState {
+    armed: PowerId;
+    paused: boolean;
+    fast: boolean;
+    muted: boolean;
 }
 
 export interface ChallengeUi {
     root: HTMLElement;
     /** Pixels the bars cover, so the camera can fit the map between them. */
     insets(): { top: number; bottom: number };
-    update(challenge: Challenge, state: { armed: PowerId; paused: boolean; fast: boolean }): void;
+    update(challenge: Challenge, state: ChallengeUiState): void;
     showMenu(selected: DifficultyId): void;
     showPick(challenge: Challenge): void;
     showResult(challenge: Challenge, isBest: boolean): void;
@@ -90,6 +98,7 @@ export function createChallengeUi(container: HTMLElement, callbacks: ChallengeUi
                     <span class="ch-omen" id="ch-omen"></span>
                 </div>
                 <span class="ch-buttons">
+                    <button type="button" id="ch-sound" aria-label="音效">🔊</button>
                     <button type="button" id="ch-speed" aria-label="切換速度">1×</button>
                     <button type="button" id="ch-pause" aria-label="暫停或繼續">⏸\uFE0E</button>
                     <button type="button" id="ch-exit" aria-label="離開挑戰">✕</button>
@@ -130,12 +139,14 @@ export function createChallengeUi(container: HTMLElement, callbacks: ChallengeUi
     const card = find("ch-card");
     const pauseEl = find<HTMLButtonElement>("ch-pause");
     const speedEl = find<HTMLButtonElement>("ch-speed");
+    const soundEl = find<HTMLButtonElement>("ch-sound");
     const powerEls = new Map(POWER_IDS.map((id) => [id, find<HTMLButtonElement>(`ch-power-${id}`)]));
     let toastTimer = 0;
 
     for (const [id, button] of powerEls) button.addEventListener("click", () => callbacks.onPower(id));
     pauseEl.addEventListener("click", () => callbacks.onPauseToggle());
     speedEl.addEventListener("click", () => callbacks.onSpeedToggle());
+    soundEl.addEventListener("click", () => callbacks.onSoundToggle());
     find("ch-exit").addEventListener("click", () => callbacks.onMenu());
 
     const openSheet = (html: string): void => {
@@ -163,7 +174,7 @@ export function createChallengeUi(container: HTMLElement, callbacks: ChallengeUi
         root,
         insets: () => ({ top: top.offsetHeight, bottom: bottom.offsetHeight }),
 
-        update(challenge, { armed, paused, fast }) {
+        update(challenge, { armed, paused, fast, muted }) {
             seasonEl.textContent = `${challenge.seasonName()} ${challenge.season + 1}/${SEASON_COUNT}`;
             omenEl.textContent = challenge.currentOmens.map((omen) => `${omen.icon}${omen.name}`).join(" ");
             progressEl.style.width = `${(challenge.seasonTick / SEASON_TICKS) * 100}%`;
@@ -190,6 +201,8 @@ export function createChallengeUi(container: HTMLElement, callbacks: ChallengeUi
             }
             pauseEl.textContent = paused ? "▶\uFE0E" : "⏸\uFE0E";
             speedEl.textContent = fast ? "2×" : "1×";
+            soundEl.textContent = muted ? "🔇" : "🔊";
+            soundEl.setAttribute("aria-pressed", String(!muted));
         },
 
         showMenu(selected) {
