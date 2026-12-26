@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, describe, expect, it, vi } from "vitest";
 import {
     BOONS,
     Challenge,
@@ -12,6 +12,7 @@ import {
     type PowerId,
 } from "../src/sim/challenge";
 import { SPECIES } from "../src/sim/species";
+import { setLanguage } from "../src/i18n";
 import { advise, causeSummary } from "../src/challenge/advice";
 import { loadBest, saveBest } from "../src/challenge/records";
 import type { SpeciesKind } from "../src/sim/types";
@@ -310,18 +311,19 @@ describe("challenge difficulty", () => {
 });
 
 describe("challenge words and records", () => {
+    beforeAll(() => setLanguage("zh-Hant"));
     afterEach(() => vi.unstubAllGlobals());
 
     it("puts danger before anything else in the advice", () => {
         const game = new Challenge({ seed: 16 });
         for (const hunter of living(game, "carnivore").slice(2)) game.world.cullEntity(hunter, "test");
-        expect(advise(game)).toEqual({ text: "肉食只剩 2 隻，把祭肉丟到牠們旁邊", urgent: true });
+        expect(advise(game)).toEqual({ text: "肉食只剩 2 隻，把肉丟到牠們旁邊", urgent: true });
         game.fires.push({ x: 1, y: 1, radius: 3, ticksLeft: 9 });
-        expect(advise(game).text).toContain("野火");
+        expect(advise(game).text).toContain("起火");
     });
 
     it("names the two worst causes of death", () => {
-        expect(causeSummary({ "old age": 2, starvation: 9, preyed: 4 })).toBe("餓死 9 隻、被獵食 4 隻");
+        expect(causeSummary({ "old age": 2, starvation: 9, preyed: 4 })).toBe("餓死 9 隻、被吃掉 4 隻");
     });
 
     it("keeps only a better result, and survives having no storage", () => {

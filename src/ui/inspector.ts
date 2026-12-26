@@ -1,28 +1,11 @@
+import { words } from "../i18n";
 import type { Entity } from "../sim/entity";
 import { cosineSimilarity } from "../sim/memory";
-import type { Meal, MealSource } from "../sim/meals";
+import type { Meal } from "../sim/meals";
 import type { Carrion, Plant, World } from "../sim/world";
 
 const MEMORY_ROWS = 8;
 const MEAL_ROWS = 6;
-
-const MEAL_LABEL: Record<MealSource, string> = {
-    plant: "植物",
-    prey: "獵物",
-    carrion: "屍體",
-};
-
-/** What a kin meal is labelled in the list: which way the kinship ran. */
-const KIN_LABEL: Record<"ancestor" | "descendant", string> = {
-    ancestor: "親代",
-    descendant: "子代",
-};
-
-const DEATH_REASON_LABEL: Record<string, string> = {
-    starvation: "餓死",
-    "old age": "壽終",
-    preyed: "被獵殺",
-};
 
 interface MemoryRow {
     similarity: number;
@@ -88,7 +71,7 @@ export function createInspector(container: HTMLElement): EntityInspector {
         titleSpan.textContent = `${kindName} #${e.id}`;
         const closeBtn = document.createElement("button");
         closeBtn.id = "insp-close";
-        closeBtn.title = "關閉";
+        closeBtn.title = words().close;
         closeBtn.textContent = "✕";
         closeBtn.addEventListener("click", onClose);
         head.append(dot, titleSpan, closeBtn);
@@ -97,6 +80,7 @@ export function createInspector(container: HTMLElement): EntityInspector {
 
     function createInspectorRows(e: Entity, frozenNow: boolean): HTMLElement {
         const s = e.species;
+        const say = words().inspector;
         const rowsEl = document.createElement("div");
         rowsEl.className = "insp-rows";
         const addRow = (label: string, val: string) => {
@@ -108,43 +92,44 @@ export function createInspector(container: HTMLElement): EntityInspector {
             rowDiv.append(lblSpan, valB);
             rowsEl.appendChild(rowDiv);
         };
-        addRow("能量", `${e.energy.toFixed(1)} / ${s.maxEnergy}`);
-        addRow("年齡", `${e.age} / ${s.maxAge} ticks`);
-        addRow("世代", `${e.generation}`);
-        addRow("進食次數", `${e.foodEaten}`);
-        addRow("適應度", `${e.fitness.toFixed(0)}`);
-        addRow("繁殖冷卻", `${e.reproduceCooldown} ticks`);
-        addRow("速度上限", `${s.speed}`);
-        addRow("感應範圍", `${s.senseRange}`);
-        addRow("記憶片段", `${e.memory.size()}`);
+        addRow(say.energy, `${Math.round(e.energy)} / ${s.maxEnergy}`);
+        addRow(say.age, say.ofSteps(e.age, s.maxAge));
+        addRow(say.generation, `${e.generation}`);
+        addRow(say.meals, `${e.foodEaten}`);
+        addRow(say.fitness, `${e.fitness.toFixed(0)}`);
+        addRow(say.cooldown, say.steps(e.reproduceCooldown));
+        addRow(say.speed, `${s.speed}`);
+        addRow(say.sight, `${s.senseRange}`);
+        addRow(say.memories, `${e.memory.size()}`);
         if (e.isJuvenile) {
             const juvDiv = document.createElement("div");
             const lblSpan = document.createElement("span");
-            lblSpan.textContent = "狀態";
+            lblSpan.textContent = say.state;
             const juvB = document.createElement("b");
             juvB.style.color = "#64b5f6";
-            juvB.textContent = `幼獸（緊隨母體 #${e.motherId}）`;
+            juvB.textContent = say.young(e.motherId ?? "?");
             juvDiv.append(lblSpan, juvB);
             rowsEl.appendChild(juvDiv);
         }
         if (frozenNow) {
             const frozenDiv = document.createElement("div");
             frozenDiv.className = "insp-frozen";
-            frozenDiv.textContent = "☠ 個體已死亡（或重播檢視）— 顯示最後快照";
+            frozenDiv.textContent = say.gone;
             rowsEl.appendChild(frozenDiv);
         }
         return rowsEl;
     }
 
     function createMemorySection(rows: MemoryRow[]): HTMLElement[] {
+        const say = words().inspector;
         const memTitle = document.createElement("div");
         memTitle.className = "insp-mem-title";
-        memTitle.textContent = `記憶 · 最近 ${rows.length} 條`;
+        memTitle.textContent = say.memoryTitle(rows.length);
 
         if (rows.length === 0) {
             const emptyEl = document.createElement("div");
             emptyEl.className = "insp-mem-empty";
-            emptyEl.textContent = "尚無記憶 — 還沒吃過東西";
+            emptyEl.textContent = say.memoryNone;
             return [memTitle, emptyEl];
         }
 
@@ -152,7 +137,7 @@ export function createInspector(container: HTMLElement): EntityInspector {
         memEl.className = "insp-mem";
         const memHead = document.createElement("div");
         memHead.className = "insp-mem-head";
-        ["相似", "轉向", "獎勵", "多久前"].forEach((text) => {
+        say.memoryHead.forEach((text) => {
             const sp = document.createElement("span");
             sp.textContent = text;
             memHead.appendChild(sp);
@@ -163,13 +148,13 @@ export function createInspector(container: HTMLElement): EntityInspector {
             memRow.className = "insp-mem-row";
             const simI = document.createElement("i");
             simI.style.color = simColor(r.similarity);
-            simI.textContent = r.similarity.toFixed(2);
+            simI.textContent = `${Math.round(Math.max(0, r.similarity) * 100)}%`;
             const steerSpan = document.createElement("span");
             steerSpan.textContent = formatSteer(r.actionHint);
             const rewB = document.createElement("b");
             rewB.textContent = `+${r.reward.toFixed(0)}`;
             const agoEm = document.createElement("em");
-            agoEm.textContent = `${r.ago}t`;
+            agoEm.textContent = say.ago(r.ago);
             memRow.append(simI, steerSpan, rewB, agoEm);
             memEl.appendChild(memRow);
         }
@@ -182,16 +167,17 @@ export function createInspector(container: HTMLElement): EntityInspector {
         counts: { plant: number; prey: number; carrion: number },
         kin: number,
     ): HTMLElement[] {
+        const say = words().inspector;
         const mealTitle = document.createElement("div");
         mealTitle.className = "insp-mem-title";
-        mealTitle.textContent = `進食 · 最近 ${meals.length} 條 `;
+        mealTitle.textContent = say.mealTitle(meals.length);
         const mealSum = document.createElement("span");
         mealSum.className = "insp-meal-sum";
-        mealSum.textContent = `植物 ${counts.plant} · 獵物 ${counts.prey} · 屍體 ${counts.carrion}`;
+        mealSum.textContent = say.mealSum(counts.plant, counts.prey, counts.carrion);
         if (kin > 0) {
             const kinB = document.createElement("b");
             kinB.className = "meal-kin";
-            kinB.textContent = `血親 ${kin}`;
+            kinB.textContent = say.mealKin(kin);
             mealSum.append(" · ", kinB);
         }
         mealTitle.appendChild(mealSum);
@@ -199,7 +185,7 @@ export function createInspector(container: HTMLElement): EntityInspector {
         if (meals.length === 0) {
             const emptyEl = document.createElement("div");
             emptyEl.className = "insp-mem-empty";
-            emptyEl.textContent = "尚未進食";
+            emptyEl.textContent = say.mealNone;
             return [mealTitle, emptyEl];
         }
 
@@ -207,7 +193,7 @@ export function createInspector(container: HTMLElement): EntityInspector {
         mealsEl.className = "insp-mem insp-meals";
         const mealsHead = document.createElement("div");
         mealsHead.className = "insp-mem-head";
-        ["來源", "能量", "世代", "多久前"].forEach((text) => {
+        say.mealHead.forEach((text) => {
             const sp = document.createElement("span");
             sp.textContent = text;
             mealsHead.appendChild(sp);
@@ -217,20 +203,20 @@ export function createInspector(container: HTMLElement): EntityInspector {
             const mealRow = document.createElement("div");
             mealRow.className = `insp-mem-row${mealItem.kin ? " kin" : ""}`;
             if (mealItem.kin) {
-                mealRow.title = `近親取食 · 相差 ${mealItem.kinGeneration} 代`;
+                mealRow.title = say.kinMealTitle(mealItem.kinGeneration ?? 1);
             }
             const srcI = document.createElement("i");
             srcI.className = `meal-src ${mealItem.source}`;
             srcI.textContent = mealItem.kin
-                ? KIN_LABEL[mealItem.kinRelation ?? "ancestor"]
-                : MEAL_LABEL[mealItem.source];
+                ? say.kinNames[mealItem.kinRelation ?? "ancestor"]
+                : say.mealNames[mealItem.source];
             const engB = document.createElement("b");
             engB.textContent = `+${mealItem.energy.toFixed(0)}`;
             const genSpan = document.createElement("span");
             genSpan.textContent =
-                mealItem.victimGeneration === undefined ? "—" : `G${mealItem.victimGeneration}`;
+                mealItem.victimGeneration === undefined ? "—" : String(mealItem.victimGeneration);
             const agoEm = document.createElement("em");
-            agoEm.textContent = `${e.age - mealItem.age}t`;
+            agoEm.textContent = say.ago(e.age - mealItem.age);
             mealRow.append(srcI, engB, genSpan, agoEm);
             mealsEl.appendChild(mealRow);
         }
@@ -238,7 +224,7 @@ export function createInspector(container: HTMLElement): EntityInspector {
     }
 
     function render(e: Entity, frozenNow: boolean, rows: MemoryRow[], meals: Meal[]): void {
-        const kindName = e.species.kind === "herbivore" ? "草食" : "肉食";
+        const kindName = words().inspector.animals[e.species.kind];
         const counts = e.meals.counts();
         const kin = e.meals.kinCount();
 
@@ -256,19 +242,19 @@ export function createInspector(container: HTMLElement): EntityInspector {
      */
     function renderCorpse(corpse: Carrion, world: World): void {
         const ageAtDeath = world.tick - corpse.deathTick;
-        const deathReasonLabel = DEATH_REASON_LABEL[corpse.deathReason] ?? corpse.deathReason;
+        const { inspector: say, deaths, close } = words();
+        const deathReasonLabel = deaths[corpse.deathReason] ?? corpse.deathReason;
         card.innerHTML = `
             <div class="insp-head">
                 <span class="dot carn"></span>
-                <span>屍體 #${corpse.id}</span>
-                <button id="insp-close" title="關閉">✕</button>
+                <span>${say.corpse(corpse.id)}</span>
+                <button id="insp-close" title="${close}">✕</button>
             </div>
             <div class="insp-rows">
-                <div><span>原始個體</span><b>#${corpse.fromId}（世代 ${corpse.fromGeneration}）</b></div>
-                <div><span>死亡 tick</span><b>${corpse.deathTick}</b></div>
-                <div><span>死亡原因</span><b>${deathReasonLabel}</b></div>
-                <div><span>已死亡</span><b>${ageAtDeath} ticks</b></div>
-                <div><span>剩餘能量</span><b>${corpse.energy.toFixed(1)}</b></div>
+                <div><span>${say.corpseWho}</span><b>${say.corpseWhoValue(corpse.fromId, corpse.fromGeneration)}</b></div>
+                <div><span>${say.corpseWhy}</span><b>${deathReasonLabel}</b></div>
+                <div><span>${say.corpseWhen}</span><b>${say.ago(ageAtDeath)}</b></div>
+                <div><span>${say.corpseEnergy}</span><b>${Math.round(corpse.energy)}</b></div>
             </div>
         `;
         card.querySelector("#insp-close")?.addEventListener("click", () => cardOwner().hide());
@@ -280,20 +266,22 @@ export function createInspector(container: HTMLElement): EntityInspector {
      */
     function renderPlant(plant: Plant, world: World, frozenNow: boolean): void {
         const params = world.plantParams;
-        const route = plant.route === "sprout" ? "走莖（長在母株旁）" : "種子（隨機落地）";
+        const { inspector: say, close } = words();
+        const route = plant.route === "sprout" ? say.originSprout : say.originSeed;
+        const energy = say.plantEnergyValue(plant.energy.toFixed(0), params.energy, params.biteEnergy.toFixed(0));
         card.innerHTML = `
             <div class="insp-head">
                 <span class="dot plant"></span>
-                <span>草叢 #${plant.id}</span>
-                <button id="insp-close" title="關閉">✕</button>
+                <span>${say.plant(plant.id)}</span>
+                <button id="insp-close" title="${close}">✕</button>
             </div>
             <div class="insp-rows">
-                <div><span>剩餘口數</span><b>${plant.bites} / ${params.bites}</b></div>
-                <div><span>能量</span><b>${plant.energy.toFixed(1)} / ${params.energy}（每口 ${params.biteEnergy.toFixed(1)}）</b></div>
-                <div><span>年齡</span><b>${world.tick - plant.bornTick} ticks</b></div>
-                <div><span>可繁殖</span><b>隨時（無成熟期）</b></div>
-                <div><span>來源</span><b>${route}</b></div>
-                ${frozenNow ? '<div class="insp-frozen">☠ 已被吃完（或重播檢視）— 顯示最後快照</div>' : ""}
+                <div><span>${say.bites}</span><b>${plant.bites} / ${params.bites}</b></div>
+                <div><span>${say.plantEnergy}</span><b>${energy}</b></div>
+                <div><span>${say.age}</span><b>${say.steps(world.tick - plant.bornTick)}</b></div>
+                <div><span>${say.fertile}</span><b>${say.fertileValue}</b></div>
+                <div><span>${say.origin}</span><b>${route}</b></div>
+                ${frozenNow ? `<div class="insp-frozen">${say.plantGone}</div>` : ""}
             </div>
         `;
         card.querySelector("#insp-close")?.addEventListener("click", () => cardOwner().hide());
@@ -365,8 +353,11 @@ export function createInspector(container: HTMLElement): EntityInspector {
     return inspector;
 }
 
-function formatSteer(h: number): string {
-    return `${h >= 0 ? "+" : ""}${h.toFixed(2)}`;
+/** A memory's steering, in words: below a tenth of a turn is straight on. */
+function formatSteer(amount: number): string {
+    const { turns } = words().inspector;
+    if (Math.abs(amount) < 0.1) return turns.straight;
+    return amount > 0 ? turns.right : turns.left;
 }
 
 function simColor(s: number): string {

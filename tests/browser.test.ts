@@ -565,7 +565,7 @@ describe("observer controls in a real browser", () => {
         const named = /草叢\s*#(\d+)/u.exec(text);
         expect(named, "the card must be about a tuft").not.toBeNull();
         if (!named) throw new Error("named tuft not found");
-        const shown = /剩餘口數\s*(\d+) \/ (\d+)/u.exec(text);
+        const shown = /還能吃幾口\s*(\d+) \/ (\d+)/u.exec(text);
         expect(shown, "the card must report the tuft's remaining bites").not.toBeNull();
         if (!shown) throw new Error("shown bites not found");
         expect(shown[2], "a full tuft holds the seeded bites").toBe("3");
@@ -577,7 +577,7 @@ describe("observer controls in a real browser", () => {
         const live = await probe<number | null>(page, `plantBites(${selectedId})`);
         expect(live, "the card names a tuft that is standing").not.toBeNull();
         expect(shown[1], "the card shows the bites the sim says are left").toBe(String(live));
-        expect(text, "a tuft is fertile the moment it appears").toContain("隨時（無成熟期）");
+        expect(text, "a tuft is fertile the moment it appears").toContain("隨時都會");
 
         // And the click must have landed on the tuft it was aimed at, give or
         // take the pick's own forgiveness.
@@ -694,7 +694,7 @@ describe("observer controls in a real browser", () => {
         // Space resumes: the event reaches the window handler, and the button
         // that was just clicked must not swallow it as its own activation.
         await page.press("Space");
-        await page.waitFor("window.__probe.hudState() === '運行中'", "the HUD to report the resume");
+        await page.waitFor("window.__probe.hudState() === '進行中'", "the HUD to report the resume");
         await page.waitFor(`window.__probe.tick() > ${pausedTick}`, "the run to advance again");
 
         const label = await probe<string>(page, "speedLabel()");

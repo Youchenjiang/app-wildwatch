@@ -11,26 +11,13 @@
  * which left the mode frozen for the life of the page even though the overlay
  * was still sitting in the DOM with a mode card highlighted.
  */
+import { localize, onLanguageChange, says, titled, words, type Messages } from "../i18n";
+import { languageMenu, wireLanguageMenus } from "../i18n/language-menu";
 import type { EraConfig } from "../sim/era";
 import type { ReproductionMode } from "../sim/world";
 
-/** What each reproduction mode means, in the player's words. */
-export const REPRODUCTION_MODES: ReadonlyArray<{
-    mode: ReproductionMode;
-    label: string;
-    desc: string;
-}> = [
-    {
-        mode: "asexual",
-        label: "無性",
-        desc: "一律自我複製，不需要伴侶（預設）",
-    },
-    {
-        mode: "sexual",
-        label: "有性",
-        desc: "必須遇到伴侶才能繁殖：找不到就完全不會繁殖",
-    },
-];
+/** The modes on offer; what each is called and means is in src/i18n. */
+export const REPRODUCTION_MODES: readonly ReproductionMode[] = ["asexual", "sexual"];
 
 export interface PickerSelection {
     era: EraConfig | undefined;
@@ -56,8 +43,8 @@ export function preselect(
     current: WelcomeCurrent = {},
 ): PickerSelection {
     const era = eras.find((eraItem) => eraItem.name === current.era?.name) ?? eras[0];
-    const mode = REPRODUCTION_MODES.find((modeItem) => modeItem.mode === current.reproduction)?.mode;
-    return { era, mode: mode ?? REPRODUCTION_MODES[0].mode };
+    const mode = REPRODUCTION_MODES.find((known) => known === current.reproduction);
+    return { era, mode: mode ?? REPRODUCTION_MODES[0] };
 }
 
 export interface Welcome {
@@ -78,8 +65,8 @@ export function createWelcome(
     const el = document.createElement("div");
     el.id = "welcome";
     const modeCards = REPRODUCTION_MODES.map(
-        (modeItem) => `
-            <button class="mode-card" data-mode="${modeItem.mode}">${modeItem.label}</button>
+        (mode) => `
+            <button class="mode-card" data-mode="${mode}" ${says(`welcome.reproduction.${mode}.label`)}></button>
         `,
     ).join("");
     const eraCards = eras
@@ -87,44 +74,41 @@ export function createWelcome(
             (eraItem) => `
             <button class="era-card" data-era="${eraItem.name}">
                 <span class="era-swatch" style="background:#${eraItem.groundColor.toString(16).padStart(6, "0")}"></span>
-                <span class="era-name">${eraItem.name}</span>
-                <span class="era-desc">${eraDescription(eraItem)}</span>
+                <span class="era-name" data-scene-name="${eraItem.name}"></span>
+                <span class="era-desc" data-scene-desc="${eraItem.name}"></span>
             </button>
         `,
         )
         .join("");
     el.innerHTML = `
-        <button type="button" id="welcome-close" class="welcome-close" title="取消並返回觀察" hidden>✕</button>
+        <button type="button" id="welcome-close" class="welcome-close" ${titled("welcome.closeTitle")} hidden>✕</button>
+        ${languageMenu()}
         <div class="welcome-icon">🧬</div>
-        <div class="welcome-title">演化觀察者</div>
-        <button type="button" id="welcome-challenge">開始挑戰<small>當老天爺，讓兩種動物活過 8 季</small></button>
-        <button type="button" id="welcome-observe" aria-expanded="false">只想觀察，不玩遊戲</button>
+        <div class="welcome-title" ${says("title")}></div>
+        <button type="button" id="welcome-challenge"><span ${says("welcome.challenge")}></span><small ${says("welcome.challengeNote")}></small></button>
+        <button type="button" id="welcome-observe" aria-expanded="false" ${says("welcome.observe")}></button>
         <div class="welcome-panel">
-        <div class="welcome-sub">
-            挑選一個場景，觀察<em>草食</em>與<em>肉食</em>物種在封閉世界中的生存競爭。
-            <b>點擊個體</b>可查看其狀態與記憶。
-            季節循環帶來環境壓力——留意種群的起伏。
-        </div>
+        <div class="welcome-sub" ${says("welcome.intro")}></div>
         <div class="era-picker">
-            <div class="era-picker-label">或只觀察：選擇場景</div>
+            <div class="era-picker-label" ${says("welcome.sceneLabel")}></div>
             <div class="era-cards">${eraCards}</div>
         </div>
         <div class="era-picker">
-            <div class="era-picker-label">繁殖方式</div>
+            <div class="era-picker-label" ${says("welcome.reproductionLabel")}></div>
             <div class="mode-cards">${modeCards}</div>
             <div class="mode-desc" id="mode-desc"></div>
         </div>
         <div class="welcome-actions">
-            <button type="button" id="welcome-cancel" class="welcome-cancel" hidden>取消返回</button>
-            <button type="button" id="welcome-start">開始觀察</button>
+            <button type="button" id="welcome-cancel" class="welcome-cancel" ${says("welcome.cancel")} hidden></button>
+            <button type="button" id="welcome-start" ${says("welcome.start")}></button>
         </div>
-        <div class="welcome-keys">空白鍵 暫停 · +/− 速度 · R 重新投放 · Esc 取消</div>
+        <div class="welcome-keys" ${says("welcome.keys")}></div>
         </div>
     `;
     container.appendChild(el);
 
     let selectedEra: EraConfig | undefined = eras[0];
-    let selectedMode: ReproductionMode = REPRODUCTION_MODES[0].mode;
+    let selectedMode: ReproductionMode = REPRODUCTION_MODES[0];
     let open = false;
     const modeDescEl = el.querySelector<HTMLElement>("#mode-desc");
     const modeButtons = el.querySelectorAll<HTMLButtonElement>(".mode-card");
@@ -132,9 +116,22 @@ export function createWelcome(
 
     const showModeDesc = (): void => {
         if (!modeDescEl) return;
-        modeDescEl.textContent =
-            REPRODUCTION_MODES.find((modeItem) => modeItem.mode === selectedMode)?.desc ?? "";
+        modeDescEl.textContent = words().welcome.reproduction[selectedMode].desc;
     };
+    /** Everything `localize` cannot reach by a path. */
+    const translate = (): void => {
+        for (const name of el.querySelectorAll<HTMLElement>("[data-scene-name]")) {
+            name.textContent = sceneText(name.dataset["sceneName"]).name;
+        }
+        for (const desc of el.querySelectorAll<HTMLElement>("[data-scene-desc]")) {
+            desc.textContent = sceneText(desc.dataset["sceneDesc"]).desc;
+        }
+        showModeDesc();
+    };
+    localize(el);
+    translate();
+    wireLanguageMenus(el);
+    onLanguageChange(translate);
     /** Repaint both groups from the selection, so state and screen agree. */
     const render = (): void => {
         for (const button of modeButtons) {
@@ -259,15 +256,7 @@ export function createWelcome(
     };
 }
 
-function eraDescription(era: EraConfig): string {
-    switch (era.name) {
-        case "Grassland":
-            return "溫暖草原 · 物種以現有參數運行";
-        case "Ice Age":
-            return "冰河世紀 · 植被稀少 · 捕食者較慢建立優勢";
-        case "Desert":
-            return "乾旱沙漠 · 植被稀疏但養分高 · 長旱季考驗耐力";
-        default:
-            return era.name;
-    }
+/** Eras are named in English in the code; a new one shows that until it has words. */
+function sceneText(era = ""): Messages["welcome"]["scenes"][string] {
+    return words().welcome.scenes[era] ?? { name: era, desc: "" };
 }

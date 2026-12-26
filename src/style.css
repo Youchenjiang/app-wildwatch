@@ -8,6 +8,15 @@ body {
     font-family: "Segoe UI", "Microsoft JhengHei", "PingFang TC", sans-serif;
 }
 
+/* The same character is drawn differently in each of these. */
+html:lang(ja) body {
+    font-family: "Segoe UI", "Yu Gothic UI", "Hiragino Sans", "Noto Sans JP", sans-serif;
+}
+
+html:lang(zh-Hans) body {
+    font-family: "Segoe UI", "Microsoft YaHei", "PingFang SC", "Noto Sans SC", sans-serif;
+}
+
 #app {
     position: fixed;
     inset: 0;
@@ -25,6 +34,76 @@ body,
 #app canvas {
     display: block;
     touch-action: none;
+}
+
+/* ------------------------------------------- Tap a label for its meaning */
+
+[data-help] {
+    cursor: help;
+}
+
+[data-help]:not(.ch-species, .ch-mana)::after,
+.ch-species .ch-kind::after,
+.ch-mana span::after {
+    content: "?";
+    display: inline-block;
+    flex: none;
+    box-sizing: border-box;
+    width: 1.4em;
+    height: 1.4em;
+    margin-left: 4px;
+    font-size: 0.75em;
+    font-weight: 700;
+    line-height: 1.25em;
+    text-align: center;
+    vertical-align: 1px;
+    color: #cfe0d3;
+    border: 1px solid currentColor;
+    border-radius: 50%;
+    opacity: 0.75;
+}
+
+#help-bubble {
+    position: fixed;
+    right: 12px;
+    left: 12px;
+    max-width: 420px;
+    margin: 0 auto;
+    padding: 10px 14px;
+    box-sizing: border-box;
+    font-size: 15px;
+    line-height: 1.5;
+    color: #0b120d;
+    background: #f2faf4;
+    border-radius: 12px;
+    box-shadow: 0 6px 24px rgba(0, 0, 0, 0.6);
+    /* Above the game, which sits at 20. */
+    z-index: 30;
+}
+
+#help-bubble[hidden] {
+    display: none;
+}
+
+/* --------------------------------------------------------- Language menu */
+
+.language-menu {
+    display: inline-flex;
+    flex: none;
+    align-items: center;
+    gap: 6px;
+    font-size: 15px;
+}
+
+.language-menu select {
+    min-height: 44px;
+    padding: 0 8px;
+    font-family: inherit;
+    font-size: 15px;
+    color: #e4f2ea;
+    background: #1d3324;
+    border: 1px solid rgba(130, 170, 140, 0.5);
+    border-radius: 10px;
 }
 
 /* ------------------------------------------------------------- HUD panel */
@@ -48,8 +127,10 @@ body,
 
 #hud .hud-head {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
     justify-content: space-between;
+    gap: 2px 6px;
     margin-bottom: 2px;
 }
 
@@ -64,6 +145,11 @@ body,
     display: flex;
     align-items: center;
     gap: 4px;
+}
+
+#hud .hud-badge,
+#hud .hud-state {
+    white-space: nowrap;
 }
 
 #hud .hud-badge {
@@ -246,6 +332,26 @@ body,
     font-weight: 600;
 }
 
+/* What the computer did for the animals, and the two buttons beside it. */
+#hud #hud-god {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 6px;
+}
+
+#hud #god-info,
+#hud #god-export-btn {
+    padding: 1px 6px;
+    font-family: inherit;
+    font-size: 9px;
+    color: #cfe3d6;
+    background: #0f1812;
+    border: 1px solid rgba(130, 170, 140, 0.25);
+    border-radius: 3px;
+    cursor: pointer;
+}
+
 /* Chart view switch: the population chart and the lineage chart share one box. */
 #hud .hud-chart-tabs {
     display: flex;
@@ -340,9 +446,9 @@ body,
 }
 
 #controls #ctl-speed-label {
-    /* Wide enough for the longest speed ("4000/s"), so stepping through the
+    /* Wide enough for the longest speed ("4000 steps/s"), so stepping through the
        ladder cannot resize the bar and shuffle the buttons under the cursor. */
-    min-width: 40px;
+    min-width: 68px;
     text-align: center;
     font-size: 11px;
     color: #b9e4c0;
@@ -391,7 +497,7 @@ body,
     position: fixed;
     top: 12px;
     right: 12px;
-    width: 200px;
+    width: 232px;
     padding: 8px 10px;
     background: rgba(8, 14, 10, 0.82);
     border: 1px solid rgba(130, 170, 140, 0.28);
@@ -454,6 +560,7 @@ body,
 }
 
 #inspector .insp-rows b {
+    text-align: right;
     font-weight: 600;
     font-variant-numeric: tabular-nums;
 }
@@ -491,7 +598,7 @@ body,
 #inspector .insp-mem-head,
 #inspector .insp-mem-row {
     display: grid;
-    grid-template-columns: 36px 1fr 32px 36px;
+    grid-template-columns: 44px 1fr 46px 74px;
     gap: 2px;
     font-size: 9px;
     font-variant-numeric: tabular-nums;
@@ -722,6 +829,12 @@ body,
 #welcome .welcome-sub b {
     font-weight: 600;
     color: #ff7b6b;
+}
+
+#welcome .language-menu {
+    position: absolute;
+    top: 20px;
+    left: 24px;
 }
 
 #welcome .welcome-close {
@@ -1058,7 +1171,7 @@ body,
         display: none;
     }
 
-    /* Status: one line of counts, the rest behind 詳細. */
+    /* Status: one line of counts, the rest behind a button. */
 
     #hud {
         right: 8px;
@@ -1086,7 +1199,6 @@ body,
     #hud:not(.open) .hud-meta,
     #hud:not(.open) .hud-stat,
     #hud:not(.open) .hud-chart {
-        /* The god row sets its own display inline. */
         display: none !important;
     }
 
@@ -1114,14 +1226,25 @@ body,
     #hud:not(.open) .hud-card {
         flex: 1;
         min-width: 0;
-        padding: 8px;
+        padding: 4px 6px;
     }
 
+    /* The count goes under the name: beside it, a longer language or the badge
+       of a changed run leaves no room for both. */
     #hud:not(.open) .hud-card-head {
+        flex-wrap: wrap;
+        row-gap: 0;
+        font-size: 12px;
+        line-height: 1.2;
         white-space: nowrap;
     }
 
-    #hud .hud-card-head {
+    #hud:not(.open) .hud-pop-num {
+        flex-basis: 100%;
+        margin-left: 12px;
+    }
+
+    #hud.open .hud-card-head {
         font-size: 14px;
     }
 
@@ -1153,10 +1276,11 @@ body,
     }
 
     #hud .hud-chart-tabs button,
+    #hud #god-info,
     #hud #god-export-btn {
         min-height: 36px;
-        padding: 4px 12px !important;
-        font-size: 13px !important;
+        padding: 4px 12px;
+        font-size: 13px;
     }
 
     #hud .hud-chart svg {
@@ -1280,7 +1404,7 @@ body,
 
     #inspector .insp-mem-head,
     #inspector .insp-mem-row {
-        grid-template-columns: repeat(4, minmax(0, 1fr));
+        grid-template-columns: 1fr 1fr 0.9fr 1.3fr;
     }
 
     /* The card scrolls as a whole; a scroller inside it would trap the thumb. */
@@ -1354,6 +1478,16 @@ body,
 
     #welcome.observing {
         justify-content: flex-start;
+    }
+
+    #welcome .language-menu {
+        top: 16px;
+        left: 16px;
+    }
+
+    /* Clear of the language menu and the close button above. */
+    #welcome.observing .welcome-icon {
+        margin-top: 40px;
     }
 
     #welcome .welcome-title {

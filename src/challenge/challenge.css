@@ -78,12 +78,19 @@
     line-height: 1.35;
 }
 
-#challenge .ch-season,
-#challenge .ch-omen {
+#challenge .ch-season {
     display: block;
-    overflow: hidden;
+}
+
+/* Text that may wrap, then its question mark, which must not wrap alone. */
+#challenge .ch-omen,
+#challenge .ch-oracle {
+    display: flex;
+    align-items: center;
+}
+
+#challenge .ch-omen span span {
     white-space: nowrap;
-    text-overflow: ellipsis;
 }
 
 #challenge .ch-season {
@@ -198,12 +205,15 @@
 }
 
 #challenge .ch-oracle {
-    margin-top: 4px;
+    /* Padding, not margin: the line can be tapped for its meaning. */
+    padding: 6px 0 2px;
     font-size: 13px;
     color: #bcd0c1;
 }
 
 #challenge .ch-oracle b {
+    margin-left: 6px;
+    white-space: nowrap;
     color: #ffffff;
     font-variant-numeric: tabular-nums;
 }
@@ -281,7 +291,12 @@
     line-height: 1.2;
 }
 
+#challenge .ch-kind {
+    white-space: nowrap;
+}
+
 #challenge .ch-power-name {
+    white-space: nowrap;
     font-size: 14px;
     font-weight: 600;
 }
@@ -360,6 +375,33 @@
     margin: 0 0 6px;
     font-size: 24px;
     line-height: 1.25;
+}
+
+#challenge .ch-title {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 6px;
+}
+
+#challenge .ch-title h2 {
+    margin: 0;
+}
+
+/* What each word and button means, under the paused game. */
+#challenge .ch-about {
+    margin: 0;
+}
+
+#challenge .ch-about dt {
+    font-weight: 700;
+}
+
+#challenge .ch-about dd {
+    margin: 0 0 8px;
+    font-size: 14px;
+    color: #bcd0c1;
 }
 
 #challenge .ch-card h3 {

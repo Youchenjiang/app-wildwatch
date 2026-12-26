@@ -1,4 +1,5 @@
-import { describe, expect, it } from "vitest";
+import { beforeAll, describe, expect, it } from "vitest";
+import { setLanguage } from "../src/i18n";
 import { Challenge, DIFFICULTIES, POWERS, SEASON_TICKS, type DifficultyId } from "../src/sim/challenge";
 import { SCENE_TUNING, STORM_WARNING } from "../src/sim/challenge-scenes";
 import { advise } from "../src/challenge/advice";
@@ -10,6 +11,8 @@ const living = (game: Challenge, kind: SpeciesKind) =>
 function stepUntil(game: Challenge, done: () => boolean): void {
     for (let i = 0; i < SEASON_TICKS && game.phase === "playing" && !done(); i++) game.step();
 }
+
+beforeAll(() => setLanguage("zh-Hant"));
 
 describe("challenge scenes", () => {
     it("gives each scene one rule, and the grassland none", () => {
@@ -29,7 +32,7 @@ describe("ice age blizzard", () => {
         stepUntil(game, () => game.blizzards?.storm !== null);
         const { storm } = game.blizzards ?? {};
         expect(storm?.warning).toBe(STORM_WARNING - 1);
-        expect(advise(game).text).toBe("暴風雪 7 秒後到，用聖域罩住草食");
+        expect(advise(game).text).toBe("暴風雪 7 秒後到，用保護圈罩住草食");
         const spots = [2, 40, 78].map((at) => ({ x: at, y: at }));
         const hit = new Set<number>();
         stepUntil(game, () => {

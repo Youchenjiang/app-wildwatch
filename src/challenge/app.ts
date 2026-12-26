@@ -25,6 +25,7 @@ import {
 import type { Entity } from "../sim/entity";
 import type { World } from "../sim/world";
 import { AIM_COLORS, ChallengeEffects } from "./effects";
+import { words } from "../i18n";
 import { saveBest } from "./records";
 import { createSoundBoard } from "./sound";
 import { createChallengeUi } from "./ui";
@@ -55,7 +56,7 @@ export function openChallenge(container: HTMLElement, onExit: () => void): Chall
     let carry = 0;
     let lastFrame = performance.now();
     let frameId = 0;
-    let sheetPhase: "menu" | "none" | "pick" | "result" = "menu";
+    let sheetPhase: "menu" | "none" | "options" | "pick" | "result" = "menu";
     let warnedOmen = false;
     /** Whether a species was already nearly gone, so the alarm sounds once. */
     let alarmed = false;
@@ -76,7 +77,8 @@ export function openChallenge(container: HTMLElement, onExit: () => void): Chall
         onPower: (id) => {
             armed = id;
             sounds.play("select");
-            ui.toast(`${POWERS[id].name}：${POWERS[id].hint}`);
+            const { toast, powers } = words().challenge;
+            ui.toast(toast.power(powers[id].name, powers[id].hint));
         },
         onPauseToggle: () => {
             paused = !paused;
@@ -87,7 +89,12 @@ export function openChallenge(container: HTMLElement, onExit: () => void): Chall
         onSoundToggle: () => {
             sounds.setMuted(!sounds.muted);
             sounds.play("select");
-            ui.toast(sounds.muted ? "音效關" : "音效開");
+            ui.toast(sounds.muted ? words().challenge.toast.soundOff : words().challenge.toast.soundOn);
+        },
+        onOptions: () => openOptions(),
+        onResume: () => {
+            sheetPhase = "none";
+            ui.hideSheet();
         },
         onMenu: () => openMenu(),
         onExit: () => {
@@ -134,6 +141,9 @@ export function openChallenge(container: HTMLElement, onExit: () => void): Chall
         ui.showMenu(difficulty);
     }
 
+    /** The height of the top bar the map was last fitted under. */
+    let fittedTop = 0;
+
     /** Fit the whole map into the space the two bars leave free. */
     function fit(): void {
         const width = Math.max(1, stage.clientWidth);
@@ -151,6 +161,7 @@ export function openChallenge(container: HTMLElement, onExit: () => void): Chall
         ctx.camera.bottom = -(height - middle) * perPixel;
         ctx.camera.updateProjectionMatrix();
         ctx.renderer.setSize(width, height);
+        fittedTop = top;
     }
 
     /** The world spot under a screen point, held inside the map. */
@@ -199,7 +210,8 @@ export function openChallenge(container: HTMLElement, onExit: () => void): Chall
         if (challenge.cast(armed, spot.x, spot.y) === "noMana") {
             ui.refuse(armed);
             sounds.play("refuse");
-            ui.toast(`神力不夠，${POWERS[armed].name}要 ${challenge.costOf(armed)} 點`);
+            const { toast, powers } = words().challenge;
+            ui.toast(toast.tooPoor(powers[armed].name, challenge.costOf(armed)));
         }
     });
     canvas.addEventListener("pointercancel", () => {
@@ -209,6 +221,15 @@ export function openChallenge(container: HTMLElement, onExit: () => void): Chall
     canvas.addEventListener("pointerleave", () => {
         if (!aiming) effects.hideAim();
     });
+
+    /** Stop for a moment, dropping a power that was still being aimed. */
+    function openOptions(): void {
+        if (sheetPhase !== "none") return;
+        sheetPhase = "options";
+        aiming = false;
+        effects.hideAim();
+        ui.showOptions();
+    }
 
     const onKey = (event: KeyboardEvent): void => {
         if (!started || event.ctrlKey || event.metaKey || event.altKey) return;
@@ -239,7 +260,7 @@ export function openChallenge(container: HTMLElement, onExit: () => void): Chall
     function tick(now: number): void {
         const elapsed = (now - lastFrame) / 1000;
         lastFrame = now;
-        if (!started || paused || challenge.phase !== "playing") return;
+        if (!started || paused || sheetPhase === "options" || challenge.phase !== "playing") return;
         const rate = CHALLENGE_TICKS_PER_SECOND * (fast ? 2 : 1);
         // A slow phone drops time instead of freezing to catch up with it.
         const advance = advanceTicks(carry, rate, Math.min(elapsed, 0.25));
@@ -251,18 +272,23 @@ export function openChallenge(container: HTMLElement, onExit: () => void): Chall
         }
         if (!warnedOmen && challenge.seasonTick > 0) {
             warnedOmen = true;
-            ui.toast(challenge.currentOmens.map((omen) => `${omen.icon} ${omen.name}：${omen.desc}`).join("　"));
+            const { toast, omens } = words().challenge;
+            ui.toast(
+                challenge.currentOmens
+                    .map(({ id, icon }) => `${icon} ${toast.omen(omens[id].name, omens[id].desc)}`)
+                    .join("　"),
+            );
         }
     }
 
     /** Say what a cue means where the picture alone would not tell. */
     function announce(cue: Cue): void {
+        const { toast } = words().challenge;
         sounds.play(cue.kind);
-        if (cue.kind === "stormSoon") ui.toast("❄️ 暴風雪要來了，用聖域罩住草食");
+        if (cue.kind === "stormSoon") ui.toast(`❄️ ${toast.stormSoon}`);
         else if (cue.kind === "stormOver") {
-            const saved = challenge.blizzards?.shielded.size ?? 0;
-            ui.toast(saved > 0 ? `暴風雪過去了，聖域護住 ${saved} 隻草食` : "暴風雪過去了");
-        } else if (cue.kind === "springDry") ui.toast("水窪乾了，這塊地暫時長不出草");
+            ui.toast(toast.stormOver(challenge.blizzards?.shielded.size ?? 0));
+        } else if (cue.kind === "springDry") ui.toast(toast.springDry);
     }
 
     function sayDanger(): void {
@@ -339,6 +365,9 @@ export function openChallenge(container: HTMLElement, onExit: () => void): Chall
         ctx.atmosphere.syncSeason(world.seasonAbundance);
         ctx.renderer.render(ctx.scene, ctx.camera);
         ui.update(challenge, { armed, paused, fast, muted: sounds.muted });
+        // A season with two events, or a longer language, makes the top bar
+        // taller. The line of advice below changes too often to follow.
+        if (ui.insets().top !== fittedTop) fit();
     }
 
     function frame(now: number): void {
@@ -358,6 +387,7 @@ export function openChallenge(container: HTMLElement, onExit: () => void): Chall
         effects.reset();
         pool.reset();
         ctx.renderer.dispose();
+        ui.dispose();
         ui.root.remove();
     }
 
